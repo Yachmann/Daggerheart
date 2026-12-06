@@ -4,7 +4,7 @@ import { T, dmgPT, nome } from "../data.js";
 import { GM, achaBatalha, salvarGM, adicionar, adversarios, orcamento, pvPorDano, CONDICOES, AMBIENTE_ACOES, sortear, TIPO_PT, novaUnidade, KIND_PT } from "../gm.js";
 import { S, user, fichasDaMesa } from "../store.js";
 import { deriv } from "../calc.js";
-import { tokens as tokensDe, infimo, hbCfg } from "../homebrew.js";
+import { tokens as tokensDe, infimo, hbCfg, reiniciarTokensMesa } from "../homebrew.js";
 import { app } from "../main.js";
 import { statBlock, envBlock, pipsU, tipoTag, kindTag, escolherBatalha, barraOrc, fonteTag } from "./mestre-ui.js";
 import { voltar, temaIcone, condFx, condBanner } from "./common.js";
@@ -25,7 +25,9 @@ function painelGrupo(b) {
   if (!mesa) return `<p class="muted small" style="margin:0">Vincule uma mesa em “Preparação” para ver as fichas dos jogadores aqui, ao vivo.</p>`;
   const f = fichasDaMesa(mesa.id);
   if (!f.length) return `<p class="muted small" style="margin:0">Nenhuma ficha vinculada à mesa “${esc(mesa.nome)}”.</p>`;
-  return f.map(x => {
+  const tk = mesa.config && mesa.config.homebrew && mesa.config.homebrew.tokens && mesa.mestre === (user() && user().id)
+    ? `<div class="acts" style="margin:0 0 8px"><button class="btn sm" data-act="tkmesa" data-id="${mesa.id}">Reiniciar tokens de todos</button></div>` : "";
+  return tk + f.map(x => {
     const pc = x.data, d = deriv(pc), pv = d.pvMax - pc.st.pv;
     const fx = condFx(pc.st.cond), forma = d.forma ? `<span class="tag forma-tag">Transformado: ${esc(d.forma.n)}</span>` : "";
     return `<div class="grp-pc${fx.cls}" style="${fx.style}"><a class="grp-row" href="#/ficha/${encodeURIComponent(x.id)}">${temaIcone(pc)}<div class="grow"><b>${esc(pc.nome || "Sem nome")}</b><div class="muted small">${esc(nome("classes", pc.classe))} · nível ${pc.nivel}</div></div>
@@ -113,6 +115,7 @@ export function on(a, el) {
     case "encerrar": ed(x => { x.status = "fim"; }); return;
     case "reabrir": ed(x => { x.status = "ativa"; }); return;
     case "bmenu": menuBatalha(); return;
+    case "tkmesa": { const m = S.mesas.find(x => x.id === id); if (m) reiniciarTokensMesa(m).then(() => toast("Tokens reiniciados para todos"), e => toast(e.message, "err")); return; }
     case "medo": ed(x => { x.medo = x.medo === i + 1 ? i : i + 1; }); return;
     case "medod": ed(x => { x.medo = clamp(x.medo + +el.dataset.v, 0, 12); }); return;
     case "cdnova": {

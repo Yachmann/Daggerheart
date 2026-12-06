@@ -32,7 +32,12 @@ Em **Fichas → Criar por JSON** (`#/personagem-json`) você cola a resposta do 
 
 ## Tokens de ação
 
-Os tokens (homebrew) **não voltam sozinhos** quando todos zeram: só quando o mestre aperta **Reiniciar tokens** (Mesas, ou Mestre → Tokens de ação) ou o jogador toca no **↺** da própria ficha.
+Os tokens (homebrew) **não voltam sozinhos** quando todos zeram: só quando o mestre aperta **Reiniciar tokens** ou o jogador toca no **↺** da própria ficha.
+
+- Ligue em **Mesas → sua mesa → Homebrews da mesa → Tokens de ação**. Cada jogador gasta no próprio celular (bolinhas no canto da ficha).
+- O mestre acompanha e reinicia em três lugares: a página da mesa, **Mestre → Tokens de ação** (lista as fichas reais de cada mesa com tokens, com Gastar/Desfazer por jogador) e o painel do grupo dentro da batalha.
+- O reinício chega na hora a todos os celulares pelo tempo real do Supabase. **Rode o `supabase-fichas.sql` de novo** para publicar a tabela `mesas` no tempo real; sem isso, o site relê as mesas a cada 20 s (e ao voltar para a aba).
+- A **lista manual** em Mestre → Tokens de ação é só para quem joga sem ficha no site; ela fica no aparelho do mestre e não aparece para ninguém.
 
 ## Batalha: faixa fixa e lembretes
 

@@ -193,16 +193,35 @@ function ligarTempoReal() {
       S.fichas[r.id] = { id: r.id, dono: r.dono, mesa_id: r.mesa_id, nome: r.nome, data: r.data, updated_at: r.updated_at, rev: r.rev };
       saveLocal(); emit("ficha:" + r.id); emit("fichas");
     })
+    // Mesas: o mestre muda a configuração (homebrew, época dos tokens) e os jogadores precisam ver na hora.
+    // Sem isso, "Reiniciar tokens" só chegava ao celular do jogador quando ele recarregava a página.
+    .on("postgres_changes", { event: "*", schema: "public", table: "mesas" }, msg => {
+      const r = msg.new;
+      if (msg.eventType === "UPDATE" && r && r.id) {
+        const m = S.mesas.find(x => x.id === r.id);
+        if (m) { Object.assign(m, { nome: r.nome, config: r.config, mestre: r.mestre, codigo: r.codigo }); saveLocal(); emit("mesas"); return; }
+      }
+      carregarMesas().catch(e => console.warn("mesas", e));
+    })
     .subscribe();
+  // Reserva: se o banco ainda não publica a tabela mesas no tempo real (supabase-fichas.sql antigo),
+  // relê as mesas a cada 20 s enquanto alguma mesa usa tokens e a página está visível.
+  if (!vigia) vigia = setInterval(() => {
+    if (!S.sess || document.visibilityState !== "visible") return;
+    if (S.mesas.some(m => m.config && m.config.homebrew && m.config.homebrew.tokens)) carregarMesas().catch(() => {});
+  }, 20000);
 }
-function pararTempoReal() { if (canal) { sb.removeChannel(canal); canal = null; } }
+let vigia = null;
+function pararTempoReal() { if (canal) { sb.removeChannel(canal); canal = null; } if (vigia) { clearInterval(vigia); vigia = null; } }
 
 // ---------- Mesas (campanhas) ----------
 export async function carregarMesas() {
   if (!sb || !S.sess) return S.mesas;
   const { data, error } = await sb.from("mesas").select("id,nome,mestre,codigo,config,created_at, mesa_membros(user_id,apelido)").order("created_at");
   if (error) throw error;
-  S.mesas = data || []; saveLocal(); emit("mesas");
+  const novo = data || [], mudou = JSON.stringify(novo) !== JSON.stringify(S.mesas);
+  S.mesas = novo; saveLocal();
+  if (mudou) emit("mesas");
   return S.mesas;
 }
 const codigo = () => { const a = "abcdefghjkmnpqrstuvwxyz23456789"; let s = ""; for (let i = 0; i < 6; i++) s += a[Math.floor(Math.random() * a.length)]; return s; };

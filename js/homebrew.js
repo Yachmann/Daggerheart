@@ -3,7 +3,7 @@
 // Tokens: cada ficha guarda só o próprio contador cumulativo (st.tokN) e a época (st.tokEp), então ninguém
 // precisa escrever na ficha dos outros. Os tokens NÃO voltam sozinhos ao zerar: só quando o mestre
 // aperta "Reiniciar tokens" (muda a época) ou o jogador aperta o ↺ da própria ficha.
-import { S, fichasDaMesa } from "./store.js";
+import { S, fichasDaMesa, atualizarMesa } from "./store.js";
 
 export const TOK_PADRAO = 3;
 export const infimo = lim0 => Math.floor((lim0 || 0) / 3);
@@ -38,3 +38,12 @@ export function gastarToken(pc, cfg) {
 export function devolverToken(pc, cfg) {
   if (pc.st.tokEp === cfg.epoca && pc.st.tokN > 0) pc.st.tokN--;
 }
+
+// Mestre: devolve os tokens de todos os jogadores da mesa (muda a época; cada ficha passa a contar do zero).
+export async function reiniciarTokensMesa(mesa) {
+  const h = { ...((mesa.config || {}).homebrew || {}) };
+  h.epoca = (h.epoca || 0) + 1;
+  await atualizarMesa(mesa.id, { config: { ...(mesa.config || {}), homebrew: h } });
+}
+// Mesas do usuário (como mestre) com a homebrew de tokens ligada.
+export const mesasComTokens = uid => S.mesas.filter(m => m.mestre === uid && m.config && m.config.homebrew && m.config.homebrew.tokens);

@@ -6,7 +6,7 @@ import { app } from "../main.js";
 import { cardPC } from "./fichas.js";
 import { voltar, condBanner } from "./common.js";
 import { deriv } from "../calc.js";
-import { tokens as tokensDe, infimo, TOK_PADRAO } from "../homebrew.js";
+import { tokens as tokensDe, infimo, TOK_PADRAO, reiniciarTokensMesa } from "../homebrew.js";
 
 let codigoPre = "";
 
@@ -76,7 +76,7 @@ export async function on(a, el) {
       const w = openSheet(`<label class="f">Nome da mesa<input type="text" id="nm" placeholder="Ex.: A Queda de Haven"></label><div class="acts"><button class="btn hope" id="ok">Criar</button></div>`, { title: "Nova mesa" });
       w.querySelector("#ok").addEventListener("click", async () => { const n = w.querySelector("#nm").value.trim(); if (!n) return; try { const m = await criarMesa(n); closeSheet(); location.hash = "#/mesa/" + m.id; } catch (e) { toast(e.message, "err"); } });
     }
-    if (a === "hbreset") { const m = S.mesas.find(x => x.id === el.dataset.id), h = { ...((m.config || {}).homebrew || {}) }; h.epoca = (h.epoca || 0) + 1; await atualizarMesa(m.id, { config: { ...(m.config || {}), homebrew: h } }); toast("Tokens reiniciados"); app.render(true); }
+    if (a === "hbreset") { await reiniciarTokensMesa(S.mesas.find(x => x.id === el.dataset.id)); toast("Tokens reiniciados para todos"); app.render(true); }
     if (a === "copiar") { await navigator.clipboard.writeText(el.dataset.v).catch(() => {}); toast("Link copiado: envie aos jogadores"); }
     if (a === "vincular") { const fid = document.getElementById("vinc").value; await moverParaMesa(fid, el.dataset.id); toast("Ficha vinculada"); app.render(true); }
     if (a === "renomear") { await atualizarMesa(el.dataset.id, { nome: document.getElementById("mnome").value.trim() || "Mesa" }); toast("Salvo"); app.render(true); }
