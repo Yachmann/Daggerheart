@@ -13,6 +13,7 @@ from .camadas import nova, sombra, colocar
 from .estilo import BIOMAS, CLIMAS, FORMAS
 from .estruturas import desenhar_ponte
 from .geradores import expandir
+from . import recheio
 from .ruido import Campos
 from . import terreno as T
 
@@ -116,6 +117,9 @@ class Mapa:
         cam = {"piso": None, "chao": nova(self.W, self.H), "efeito": None, "alto1": None, "alto2": None, "ceu": None}
         fontes = []
         itens = expandir(self, R, terr) + [(t, p, 10000 + i) for i, (t, p) in enumerate(terr.extras)]
+        extra = recheio.gerar(self, R, terr, itens)
+        # o recheio vai por baixo do que a IA posicionou (decalques e mobilia de enfeite primeiro na ordem de desenho)
+        itens = extra + itens
         for tipo, o, idx in itens:
             camada = C.OBJETOS[tipo]["camada"]
             if cam.get(camada) is None:

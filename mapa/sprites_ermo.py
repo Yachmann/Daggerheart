@@ -584,7 +584,7 @@ def d_fogo(d, cx, cy, S, k, rnd, p):
 
 def d_fumaca(d, cx, cy, S, k, rnd, p):
     R = p.get("r", 1.5) * S
-    g0 = p.get("cor") and tuple(p["cor"]) or (70, 66, 64)
+    g0 = p.get("cor") and tuple(p["cor"]) or (104, 100, 96)
 
     def nuvem(g):
         for _ in range(int(14 + 14 * R / S)):
@@ -592,7 +592,7 @@ def d_fumaca(d, cx, cy, S, k, rnd, p):
             x, y = cx + rr * math.cos(ang), cy + rr * math.sin(ang)
             br = R * rnd.uniform(.2, .38)
             v = rnd.randint(-20, 40)
-            g.ellipse([x - br, y - br, x + br, y + br], fill=tuple(max(0, min(255, c + v)) for c in g0) + (rnd.randint(60, 105),))
+            g.ellipse([x - br, y - br, x + br, y + br], fill=tuple(max(0, min(255, c + v)) for c in g0) + (rnd.randint(45, 85),))
     _sobre(d, nuvem)
 
 

@@ -5,6 +5,9 @@ from .estilo import BIOMAS, CLIMAS, TODOS_MATERIAIS, PISOS
 
 FORMATO, VERSAO = "daggerheart-mapa", 1
 
+AMBIENTES_SALA = ["taverna", "casa", "quarto", "cozinha", "armazem", "oficina", "forja", "biblioteca", "templo", "cripta", "masmorra",
+                  "prisao", "salao_nobre", "alquimia", "celeiro", "estabulo", "quartel", "loja", "ruina"]
+
 
 def num(desc="", obrig=False, padrao=None):
     return dict(t="num", o=obrig, p=padrao, d=desc)
@@ -77,6 +80,8 @@ ESTRUTURAS = {
         "forma": enum(["retangular", "redonda"], "redonda = elipse inscrita no retangulo (torres, rotundas, covis)", False, "retangular"),
         "espessura": num("espessura da parede em quadrados (padrao 0.35)"),
         "ruina": bool_("paredes quebradas com entulho"),
+        "ambiente": enum(AMBIENTES_SALA, "o gerador completa a sala com mobilia de enfeite nas paredes, cantos e piso (o meio e a frente das portas ficam livres)"),
+        "recheio": enum(["leve", "normal", "cheio"], "quanto enfeite o `ambiente` poe", False, "normal"),
     },
     "parede": {
         "x0": num("", True), "y0": num("", True), "x1": num("", True), "y1": num("", True),
@@ -311,6 +316,7 @@ TOPO = {
     "estruturas": dict(t="lista", o=False, d="pontes, salas, paredes, portas"),
     "objetos": dict(t="lista", o=False, d="itens e vegetacao"),
     "luz": dict(t="luz", o=False, d="clima, nevoa e fontes de luz"),
+    "detalhes": enum(["nenhum", "leve", "normal", "cheio"], "tufos, pedrinhas e folhas automaticos no chao aberto do bioma (fora de salas, estradas e agua)", False, "nenhum"),
 }
 
 
@@ -353,6 +359,10 @@ def markdown():
         L.append(f"### {nome}")
         L += [f"- {x}" for x in doc_campos(campos)]
         L.append("")
+    L += ["Recheio automatico: com `ambiente` (" + ", ".join(AMBIENTES_SALA) + ") voce so posiciona o que importa para a cena "
+          "(balcao, mesas, altar, a jaula do chefe); barris, prateleiras, teias, velas e o tapete vem sozinhos, encostados nas paredes e nos cantos, "
+          "sem cair em cima dos seus objetos nem na frente das portas. `recheio`: leve, normal (padrao) ou cheio. No topo, `detalhes: \"normal\"` "
+          "faz o mesmo com o chao de fora (capim, pedrinhas, folhas). Use os dois quase sempre: mapa vazio e mapa sem vida.", ""]
     L += ["Regras de sala: x0,y0,x1,y1 e o retangulo EXTERNO (as paredes ficam dentro dele). Salas encostadas dividem a parede;",
           "salas que se sobrepoem formam ambientes em L. Corredor = sala estreita (2 quadrados de largura). Toda sala precisa de pelo menos uma `porta`.", ""]
     from . import sprites as _sp

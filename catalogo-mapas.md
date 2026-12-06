@@ -20,6 +20,7 @@ Campos marcados com * sao obrigatorios. Coordenadas em QUADRADOS DA GRADE, orige
 - `estruturas`: lista - pontes, salas, paredes, portas
 - `objetos`: lista - itens e vegetacao
 - `luz`: luz - clima, nevoa e fontes de luz
+- `detalhes`: nenhum|leve|normal|cheio (padrao nenhum) - tufos, pedrinhas e folhas automaticos no chao aberto do bioma (fora de salas, estradas e agua)
 
 Biomas: floresta, planicie, deserto, neve, pantano, caverna, masmorra, cidade, vulcanico. Materiais: grama, terra, areia, neve, lama, cascalho, musgo, cinzas, gelo, palha, sal, barro, carvao, pedra, madeira, marmore, agua, abismo, lava.
 
@@ -70,6 +71,8 @@ Por forma: retangulo usa x0,y0,x1,y1; elipse usa cx,cy,rx,ry; poligono usa ponto
 - `forma`: retangular|redonda (padrao retangular) - redonda = elipse inscrita no retangulo (torres, rotundas, covis)
 - `espessura`: numero - espessura da parede em quadrados (padrao 0.35)
 - `ruina`: bool - paredes quebradas com entulho
+- `ambiente`: taverna|casa|quarto|cozinha|armazem|oficina|forja|biblioteca|templo|cripta|masmorra|prisao|salao_nobre|alquimia|celeiro|estabulo|quartel|loja|ruina - o gerador completa a sala com mobilia de enfeite nas paredes, cantos e piso (o meio e a frente das portas ficam livres)
+- `recheio`: leve|normal|cheio (padrao normal) - quanto enfeite o `ambiente` poe
 
 ### parede
 - `x0`*: numero
@@ -91,6 +94,8 @@ Por forma: retangulo usa x0,y0,x1,y1; elipse usa cx,cy,rx,ry; poligono usa ponto
 - `orientacao`*: h|v - h = em parede horizontal; v = em parede vertical
 - `larg`: numero - largura (padrao 1.2)
 - `estilo`: vidro|aberta|grade (padrao vidro) - vidro = fechada com vidro; aberta = venezianas abertas; grade = barras de ferro
+
+Recheio automatico: com `ambiente` (taverna, casa, quarto, cozinha, armazem, oficina, forja, biblioteca, templo, cripta, masmorra, prisao, salao_nobre, alquimia, celeiro, estabulo, quartel, loja, ruina) voce so posiciona o que importa para a cena (balcao, mesas, altar, a jaula do chefe); barris, prateleiras, teias, velas e o tapete vem sozinhos, encostados nas paredes e nos cantos, sem cair em cima dos seus objetos nem na frente das portas. `recheio`: leve, normal (padrao) ou cheio. No topo, `detalhes: "normal"` faz o mesmo com o chao de fora (capim, pedrinhas, folhas). Use os dois quase sempre: mapa vazio e mapa sem vida.
 
 Regras de sala: x0,y0,x1,y1 e o retangulo EXTERNO (as paredes ficam dentro dele). Salas encostadas dividem a parede;
 salas que se sobrepoem formam ambientes em L. Corredor = sala estreita (2 quadrados de largura). Toda sala precisa de pelo menos uma `porta`.
