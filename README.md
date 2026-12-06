@@ -117,6 +117,9 @@ A IA descreve o mapa em JSON e o gerador Python desenha, sempre no mesmo traço.
 copie a resposta da IA  ->  gerar-mapa.cmd (duplo clique)  ->  aba Mestre > Mapas
 ```
 
+**Sem computador (celular):** cole a resposta da IA num arquivo novo em `mapas/specs/` pelo site/app do GitHub (*Add file → Create new file*, commit na `main`). O workflow `.github/workflows/gerar-mapas.yml` desenha, publica em `mapas/` e anexa a versão HD à execução (*Artifacts*). Erro de JSON deixa a execução vermelha com a lista de problemas no resumo. Passo a passo em `mapas/specs/README.md`. Só funciona depois que o workflow estiver na `main`.
+- O validador também dá avisos de coerência: nome fala em incêndio/cais/cemitério sem os objetos correspondentes, e salas grandes quase vazias sem `ambiente`.
+
 - `python -m mapa gerar arquivo.json` (ou `--area-transferencia`, ou `-` para stdin). `--preview` desenha em baixa resolução em segundos.
 - `python -m mapa validar arquivo.json` confere sem desenhar; os erros vêm em português, todos de uma vez.
 - `python -m mapa catalogo --salvar` regrava `catalogo-mapas.md` (anexe ao Projeto da IA). O catálogo vem de `mapa/catalogo.py`.
