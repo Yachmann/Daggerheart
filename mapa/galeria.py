@@ -1,6 +1,8 @@
 """Galerias visuais do catalogo: uma folha com todos os objetos (e variantes) e outra com materiais, linhas, portas e janelas.
 Servem para escolher itens olhando, e como autoteste: todo tipo do catalogo precisa validar e renderizar.
 Uso:  python -m mapa galeria   ->  galeria/objetos.png e galeria/terreno.png"""
+import re
+import unicodedata
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -20,6 +22,9 @@ VARIANTES = {
     "barricada": [{"estilo": "sacos"}, {"estilo": "pedra"}], "sarcofago": [{"aberto": True}],
     "barraca": [{"cor": [50, 90, 170]}], "cristal": [{"cor": [220, 80, 200]}], "mesa": [{"forma": "redonda", "larg": 1.6, "alt": 1.6}],
     "caldeirao": [{"cor": [200, 60, 60]}],
+    "sino": [{"rachado": True}], "forno": [{"estilo": "fundicao"}], "plataforma": [{"material": "pedra"}, {"material": "metal"}],
+    "carrinho": [{"carga": "feno"}], "obelisco": [{"cor": [120, 220, 255]}], "menhir": [{"cor": [140, 255, 160]}],
+    "cavalo": [{"sela": True, "cor": [70, 60, 56]}],
 }
 
 
@@ -46,17 +51,15 @@ def _item(tipo, cx, cy, extra):
     return dict({"tipo": tipo, "x": cx, "y": cy}, **extra)
 
 
-def objetos(px=56, log=print):
-    celulas = []
-    for t in C.OBJETOS:
-        celulas.append((t, {}))
-        celulas += [(t, v) for v in VARIANTES.get(t, [])]
-    for g in C.GERADORES:   # um exemplo de cada gerador no fim
-        celulas.append((g, {}))
+# tamanhos menores so para caber na celula da galeria
+NA_GALERIA = {"navio": {"comp": 4.4, "larg": 1.6}, "guindaste": {"comp": 1.7}, "plataforma": {"larg": 3, "alt": 2}}
+
+
+def _folha(titulo, celulas, dest, px, bioma="cidade"):
     cols = 9
     lin = -(-len(celulas) // cols)
     CEL = 5
-    GW, GH = cols * CEL, lin * CEL
+    GW, GH = cols * CEL, max(8, lin * CEL)
     objs, rotulos = [], []
     for i, (t, ex) in enumerate(celulas):
         cx, cy = (i % cols) * CEL + CEL / 2, (i // cols) * CEL + CEL / 2 - .2
@@ -66,21 +69,38 @@ def objetos(px=56, log=print):
             objs.append({"tipo": "espalhar", "item": "pedra", "quantidade": 9, "forma": "elipse", "cx": cx, "cy": cy, "rx": 1.9, "ry": 1.7,
                          "distancia_min": .8, "r_min": .25, "r_max": .5})
         else:
-            objs.append(_item(t, cx, cy, ex))
+            objs.append(_item(t, cx, cy, dict(NA_GALERIA.get(t, {}), **ex)))
         nome = t + (" (" + ", ".join(f"{k}={v}" for k, v in ex.items() if k != "cor" or len(ex) == 1) + ")" if ex else "")
         rotulos.append((nome, cx, cy + 2.15))
-    spec = validar({"formato": C.FORMATO, "versao": C.VERSAO, "nome": "Galeria de objetos", "grade": [GW, GH], "bioma": "cidade", "seed": 5, "objetos": objs})
+    spec = validar({"formato": C.FORMATO, "versao": C.VERSAO, "nome": titulo, "grade": [GW, GH], "bioma": bioma, "seed": 5, "objetos": objs})
     spec.pop("_avisos", None)
     m = Mapa(spec, px)
     im = m.render(spec["fases"][0]["id"]).convert("RGBA")
     im = Image.alpha_composite(im, m.grade())
     for nome, x, y in rotulos:
         _rotulo(im, nome, x * px, y * px, max(11, int(px * .2)))
-    SAIDA.mkdir(exist_ok=True)
-    dest = SAIDA / "objetos.png"
     im.convert("RGB").save(dest)
-    log(f"  {len(celulas)} celulas -> {dest}")
     return dest
+
+
+def objetos(px=56, log=print):
+    """Uma folha por categoria do catalogo (galeria/objetos-<categoria>.png), mais os geradores."""
+    SAIDA.mkdir(exist_ok=True)
+    for velho in SAIDA.glob("objetos*.png"):
+        velho.unlink()
+    feitas = []
+    for i, (cat, tipos) in enumerate(C.CATEGORIAS, 1):
+        celulas = []
+        for t in tipos:
+            celulas.append((t, {}))
+            celulas += [(t, v) for v in VARIANTES.get(t, [])]
+        if cat == "Livres":
+            celulas += [(g, {}) for g in C.GERADORES]
+        nome = "objetos-%02d-%s.png" % (i, re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", cat).encode("ascii", "ignore").decode().lower()).strip("-"))
+        dest = _folha(f"Galeria: {cat}", celulas, SAIDA / nome, px)
+        log(f"  {cat}: {len(celulas)} celulas -> {dest}")
+        feitas.append(dest)
+    return feitas
 
 
 def terreno(px=50, log=print):

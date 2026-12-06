@@ -113,7 +113,7 @@ class Mapa:
     # ---------- objetos ----------
     def _objetos(self, R, terr):
         S, k = self.S, self.k
-        cam = {"piso": None, "chao": nova(self.W, self.H), "alto1": None, "alto2": None}
+        cam = {"piso": None, "chao": nova(self.W, self.H), "efeito": None, "alto1": None, "alto2": None, "ceu": None}
         fontes = []
         itens = expandir(self, R, terr) + [(t, p, 10000 + i) for i, (t, p) in enumerate(terr.extras)]
         for tipo, o, idx in itens:
@@ -169,6 +169,8 @@ class Mapa:
             img = Image.alpha_composite(img, cam["piso"])
         img = sombra(img, cam["chao"], 6, 9, 5, 0.5, k)
         img = Image.alpha_composite(img, cam["chao"])
+        if cam["efeito"] is not None:    # fogo: por cima da mobilia, sem sombra propria
+            img = Image.alpha_composite(img, cam["efeito"])
         if fontes:
             img = Image.alpha_composite(img, self._brilho(fontes))
         na = self._nevoa(luz, terr, acima=True)
@@ -180,6 +182,8 @@ class Mapa:
         if cam["alto2"] is not None:
             img = sombra(img, cam["alto2"], 14, 20, 14, 0.55, k)
             img = Image.alpha_composite(img, cam["alto2"])
+        if cam["ceu"] is not None:       # fumaca: por cima de tudo, translucida
+            img = Image.alpha_composite(img, cam["ceu"])
         return self._final(img, luz, fontes)
 
     def _final(self, img, luz, fontes):

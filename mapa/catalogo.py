@@ -58,9 +58,9 @@ REGIAO_FORMA_REQ = {
 }
 
 LINHA = {
-    "tipo": enum(["estrada", "trilha", "calcada", "rio", "riacho", "muro", "cerca", "sebe", "trilho"], "tipo de linha", True),
+    "tipo": enum(["estrada", "trilha", "calcada", "rio", "riacho", "muro", "cerca", "sebe", "trilho", "palicada"], "tipo de linha; palicada = muralha de troncos apontados", True),
     "pontos": pontos("caminho [[x,y],...]", True),
-    "largura": num("largura em quadrados (padrao: estrada 3, trilha 1.2, calcada 2, rio 3, riacho 1.5, muro 0.4, cerca 0.2, sebe 0.9; trilho tem largura fixa)"),
+    "largura": num("largura em quadrados (padrao: estrada 3, trilha 1.2, calcada 2, rio 3, riacho 1.5, muro 0.4, cerca 0.2, sebe 0.9, palicada 0.5; trilho tem largura fixa)"),
     "irregularidade": num("0 a 3: quanto serpenteia"),
 }
 
@@ -167,7 +167,98 @@ OBJETOS = {
     "toco": dict(x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"], r=num("raio (padrao 0.45)")),
     "barricada": dict(**_PADRAO_OBJ, comp=num("comprimento (padrao 3)"), estilo=enum(["madeira", "sacos", "pedra"], "", False, "madeira")),
     "espetos": dict(**_PADRAO_OBJ, comp=num("comprimento (padrao 2)")),
+    # ---- catalogo ampliado: casa e oficio ----
+    "sino": dict(**_PADRAO_OBJ, r=num("raio da boca (padrao 0.9)"), rachado=bool_("com rachadura"), cor=cor("metal [r,g,b] (padrao bronze)")),
+    "forno": dict(**_PADRAO_OBJ, estilo=enum(["pao", "fundicao"], "pao = cupula de tijolo com a boca para baixo (rot 0); fundicao = fornalha quadrada com cadinho em brasa", False, "pao")),
+    "prateleira": dict(**_PADRAO_OBJ, larg=num("comprimento (padrao 2); potes e garrafas")),
+    "potes": dict(x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"], r=num("raio do grupo de jarros e potes de barro (padrao 0.6)")),
+    "sacos": dict(x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"], r=num("raio do monte de sacos de grao (padrao 0.6)")),
+    "mesa_trabalho": dict(**_PADRAO_OBJ, larg=num("padrao 2"), alt=num("padrao 0.9")),
+    "bancada_alquimia": dict(**_PADRAO_OBJ, larg=num("padrao 2"), cor=cor("cor da pocao principal e do brilho")),
+    "orgao": dict(**_PADRAO_OBJ, larg=num("largura (padrao 3); tubos e teclado")),
+    "lustre": dict(x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"], r=num("raio (padrao 0.9)"), camada="alto1"),
+    "velas": dict(x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"], r=num("raio do grupo (padrao 0.35)")),
+    "livros": dict(**_PADRAO_OBJ),
+    "mesa_mapa": dict(**_PADRAO_OBJ, larg=num("padrao 2"), alt=num("padrao 1.4")),
+    "escada_mao": dict(**_PADRAO_OBJ, comp=num("comprimento (padrao 2); vertical com rot 0")),
+    "corda": dict(x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"], r=num("raio do rolo (padrao 0.35)")),
+    "suporte_armas": dict(**_PADRAO_OBJ, larg=num("comprimento (padrao 1.6)")),
+    "boneco_treino": dict(**_PADRAO_OBJ),
+    "alvo": dict(x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"]),
+    "banheira": dict(**_PADRAO_OBJ),
+    # ---- mina e porto ----
+    "carrinho_mina": dict(**_PADRAO_OBJ),
+    "escora": dict(**_PADRAO_OBJ, comp=num("vao entre os dois esteios (padrao 2.2); atravesse o tunel com ele")),
+    "minerio": dict(x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"], r=num("raio do monte (padrao 0.6)"), cor=cor("cor dos veios (padrao cobre)")),
+    "balde": dict(x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"]),
+    "navio": dict(**_PADRAO_OBJ, comp=num("comprimento (padrao 10)"), larg=num("largura do casco (padrao 3.2)")),
+    "ancora": dict(**_PADRAO_OBJ),
+    "rede": dict(x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"], r=num("raio (padrao 1)"), camada="piso"),
+    "cabeco": dict(x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"]),
+    "guindaste": dict(**_PADRAO_OBJ, comp=num("comprimento do braco (padrao 3); braco para cima com rot 0")),
+    "plataforma": dict(**_PADRAO_OBJ, larg=num("padrao 3"), alt=num("padrao 2"), material=enum(["madeira", "pedra", "metal"], "metal = grade de ferro", False, "madeira"),
+                       postes=bool_("postes nos cantos (padrao true)")),
+    # ---- masmorra e rito ----
+    "grilhoes": dict(**_PADRAO_OBJ, comp=num("comprimento da corrente (padrao 1)")),
+    "pelourinho": dict(**_PADRAO_OBJ),
+    "forca": dict(**_PADRAO_OBJ),
+    "obelisco": dict(**_PADRAO_OBJ, r=num("meia-largura (padrao 0.5)"), cor=cor("runas acesas [r,g,b]; omitida = apagado")),
+    "runa": dict(x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"], r=num("raio (padrao 0.6)"), cor=cor("cor do brilho (padrao azul)"), camada="piso"),
+    "portal": dict(x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"], r=num("raio (padrao 1.2)"), cor=cor("cor do vortice (padrao roxo)")),
+    "esqueleto": dict(**_PADRAO_OBJ),
+    "corpo": dict(**_PADRAO_OBJ, cor=cor("cor da roupa"), sangue=bool_("poca de sangue (padrao true)")),
+    "cranios": dict(x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"], r=num("raio da pilha (padrao 0.5)")),
+    "urna": dict(x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"], cor=cor("[r,g,b]")),
+    "lapide": dict(**_PADRAO_OBJ),
+    "cova": dict(**_PADRAO_OBJ),
+    "coluna_caida": dict(**_PADRAO_OBJ, comp=num("comprimento (padrao 3)")),
+    "grade_chao": dict(**_PADRAO_OBJ, larg=num("lado (padrao 0.9)"), camada="piso"),
+    "alavanca": dict(**_PADRAO_OBJ),
+    "engrenagem": dict(**_PADRAO_OBJ, r=num("raio (padrao 1)"), cor=cor("metal [r,g,b]")),
+    "roda_dagua": dict(**_PADRAO_OBJ, larg=num("diametro (padrao 2.6); eixo horizontal com rot 0")),
+    # ---- natureza ----
+    "arvore_morta": dict(camada="alto2", x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"], r=num("raio dos galhos (padrao 1.6)")),
+    "samambaia": dict(camada="alto1", x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"], r=num("raio (padrao 0.7)")),
+    "folhas": dict(x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"], r=num("raio (padrao 1)"), cor=cor("cor unica; omitida = outono"), camada="piso"),
+    "raizes": dict(x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"], r=num("raio (padrao 1)"), camada="piso"),
+    "gravetos": dict(x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"], r=num("raio (padrao 0.4)")),
+    "ninho": dict(x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"], r=num("raio (padrao 0.8); ninho gigante com ovos"), cor=cor("cor dos ovos")),
+    "cupinzeiro": dict(x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"], r=num("raio (padrao 0.6)")),
+    "menhir": dict(**_PADRAO_OBJ, r=num("raio (padrao 0.5)"), cor=cor("runas acesas [r,g,b]; omitida = pedra comum")),
+    "vinhas": dict(x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"], r=num("raio (padrao 1)"), camada="piso"),
+    "seixos": dict(x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"], r=num("raio (padrao 1)"), camada="piso"),
+    "cavalo": dict(**_PADRAO_OBJ, cor=cor("pelagem [r,g,b] (padrao castanho)"), sela=bool_("com sela")),
+    # ---- vila, estrada e guerra ----
+    "poste": dict(**_PADRAO_OBJ),
+    "placa": dict(**_PADRAO_OBJ),
+    "carrinho": dict(**_PADRAO_OBJ, carga=enum(["nada", "feno", "caixas"], "", False, "nada")),
+    "cocho": dict(**_PADRAO_OBJ, larg=num("comprimento (padrao 1.6)")),
+    "lenha": dict(**_PADRAO_OBJ, larg=num("comprimento da pilha (padrao 1.4)")),
+    "varal": dict(**_PADRAO_OBJ, comp=num("comprimento (padrao 3)")),
+    "estandarte": dict(**_PADRAO_OBJ, cor=cor("cor da bandeira")),
+    "estaca": dict(x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"], r=num("raio (padrao 0.25)")),
+    "catapulta": dict(**_PADRAO_OBJ),
+    "balista": dict(**_PADRAO_OBJ),
+    "saco_dormir": dict(**_PADRAO_OBJ, cor=cor("[r,g,b]")),
+    # ---- efeitos ----
+    "fogo": dict(x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"], r=num("raio das chamas (padrao 1)"), camada="efeito"),
+    "fumaca": dict(x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"], r=num("raio da nuvem (padrao 1.5)"), cor=cor("[r,g,b] (padrao cinza escuro)"), camada="ceu"),
+    "brasas": dict(x=_PADRAO_OBJ["x"], y=_PADRAO_OBJ["y"], r=num("raio (padrao 1)"), camada="piso"),
 }
+
+# grupos so para o documento da IA (a ordem aqui e a ordem das secoes do catalogo)
+CATEGORIAS = [
+    ("Mobilia e casa", ["mesa", "cadeira", "banco", "cama", "bau", "armario", "estante", "prateleira", "balcao", "lareira", "tapete", "livros", "velas", "lustre", "candelabro", "banheira", "vaso", "potes", "sacos", "barril", "caixote", "pano"]),
+    ("Oficio e oficina", ["forja", "bigorna", "forno", "mesa_trabalho", "bancada_alquimia", "caldeirao", "mesa_mapa", "orgao", "sino", "engrenagem", "roda_dagua", "alavanca", "corda", "escada_mao", "balde"]),
+    ("Luz e fogo", ["fogueira", "tocha", "lampiao", "braseiro", "poste", "fogo", "brasas", "fumaca"]),
+    ("Masmorra, cripta e rito", ["altar", "sarcofago", "tumulo", "lapide", "cova", "urna", "estatua", "pilar", "coluna_caida", "obelisco", "trono", "jaula", "grilhoes", "grade_chao", "alcapao", "armadilha", "circulo_ritual", "runa", "portal", "ossos", "cranios", "esqueleto", "corpo", "teia", "mancha"]),
+    ("Natureza", ["arvore", "pinheiro", "palmeira", "arvore_morta", "arbusto", "samambaia", "cacto", "cogumelos", "flores", "capim", "folhas", "raizes", "vinhas", "seixos", "gravetos", "lirio", "junco", "pedra", "rochedo", "menhir", "toco", "tronco", "ninho", "cupinzeiro"]),
+    ("Caverna e mina", ["estalagmite", "cristal", "fumarola", "entulho", "carrinho_mina", "escora", "minerio"]),
+    ("Vila, campo e estrada", ["poco", "fonte", "barraca", "carroca", "carrinho", "cavalo", "cocho", "feno", "lenha", "varal", "placa", "pelourinho", "forca", "tenda", "saco_dormir"]),
+    ("Porto e agua", ["barco", "navio", "ancora", "rede", "cabeco", "guindaste", "plataforma"]),
+    ("Guerra e taticos", ["barricada", "espetos", "estaca", "estandarte", "suporte_armas", "boneco_treino", "alvo", "catapulta", "balista"]),
+    ("Livres", ["escada", "forma"]),
+]
 for _t in OBJETOS.values():
     _t.setdefault("camada", "chao")
 
@@ -267,16 +358,20 @@ def markdown():
     from . import sprites as _sp
     L += ["## objetos[] (campo `tipo` escolhe o item)", "",
           "Camadas: `piso` = decalque rente ao chao, sem sombra, fica POR BAIXO da mobilia (liste tapetes, circulos e manchas em qualquer ordem); "
-          "`chao` = itens com sombra, desenhados na ordem da lista; `alto1`/`alto2` = copas e plantas altas, COBREM o que estiver embaixo. "
+          "`chao` = itens com sombra, desenhados na ordem da lista; `efeito` = fogo, por cima da mobilia; `alto1`/`alto2` = copas, plantas altas e lustres, COBREM o que estiver embaixo; `ceu` = fumaca, translucida por cima de tudo. "
           "`ocupa` = tamanho aproximado em quadrados com os padroes (itens com `r`: diametro). `luz` = ja emite luz sozinho (nao precisa de `luz.fontes`).", ""]
-    for nome, campos in OBJETOS.items():
-        extra = [campos["camada"]]
-        if nome in _sp.LUZES:
-            extra.append("luz")
-        if nome not in ("tronco", "escada", "forma"):
-            w, h = _sp._tam(nome, {})
-            extra.append(f"ocupa ~{w:.1f}x{h:.1f}")
-        L.append(f"- **{nome}** ({', '.join(extra)}): " + "; ".join(doc_campos({k: v for k, v in campos.items() if k != 'camada'})))
+    for cat, tipos in CATEGORIAS:
+        L += [f"### {cat}", ""]
+        for nome in tipos:
+            campos = OBJETOS[nome]
+            extra = [campos["camada"]]
+            if nome in _sp.LUZES:
+                extra.append("luz")
+            if nome not in ("tronco", "escada", "forma"):
+                w, h = _sp._tam(nome, {})
+                extra.append(f"ocupa ~{w:.1f}x{h:.1f}")
+            L.append(f"- **{nome}** ({', '.join(extra)}): " + "; ".join(doc_campos({k: v for k, v in campos.items() if k != 'camada'})))
+        L.append("")
     L += ["", "### Geradores (tambem em `objetos[]`): repetem um item sem escrever um por um", "",
           "Mesmo `seed` = mesma disposicao. Respeitam `fases`/`por_fase` como qualquer objeto. Evitam sozinhos estradas, pontes, paredes e (por padrao) agua, abismo e lava; "
           "`so_em`/`evitar` olham as `regioes` e tratam `rio`/`riacho` como agua. Para um bosque AO REDOR de uma clareira, ponha o material da clareira em `evitar`.", ""]
@@ -286,14 +381,15 @@ def markdown():
           '`{"tipo":"espalhar","item":"pinheiro","quantidade":18,"forma":"retangulo","x0":0,"y0":0,"x1":30,"y1":6,"distancia_min":2.5,"r_min":1,"r_max":1.6,"evitar":["terra"]}`; '
           '`{"tipo":"fileira","item":"barricada","x0":10,"y0":8,"x1":16,"y1":8,"passo":3,"girar":true,"opcoes":{"estilo":"sacos"}}`.']
     L += ["", "## luz", ""] + [f"- {x}" for x in doc_campos(LUZ)]
-    L += ["", "Fontes de luz proprias: fogueira, tocha, lampiao e altar ja emitem luz sozinhos.", ""]
+    L += ["", "Fontes de luz proprias: todo item marcado `luz` acima (fogueira, tocha, lampiao, poste, lareira, forja, forno, braseiro, candelabro, lustre, velas, fogo, brasas, cristal, runa, portal, circulo_ritual...).", ""]
     L += ["## Escala e taticas", "",
           "- Convencao sugerida: 1 quadrado ~ 1,5 m (5 pes). Figura media ocupa 1 quadrado; adversarios grandes, 2x2 ou mais.",
           "- Cobertura = objeto de ~1 quadrado (caixote, barril, estatua, pilar, barricada) com espaco para contornar. Gargalo = passagem de 2 quadrados. Risco = lava, abismo, armadilha, fosso.",
           "- Deixe 2 a 3 quadrados livres onde os personagens vao se mover; nao lote o mapa. Mesa/balcao/estante contra a parede; cadeiras e bancos coladas na mesa (a ~0.9 do centro).",
           "- Altura e passagens: `escada`, `alcapao`, `ponte`. Visao: `sebe`, `muro`, `barricada`, copas (`alto`) bloqueiam a leitura do que fica embaixo.",
           "- Salas encostadas dividem parede; `forma: redonda` serve para torres, rotundas e covis. Use `janela` na parede e `porta` com `estilo` (dupla, grade, quebrada) para contar a historia do lugar.",
-          "- Material novo: `marmore` (xadrez, salas nobres), `gelo`, `cinzas`, `musgo`, `cascalho`. Bioma novo: `vulcanico` (use com `lava`, `fumarola`, `cinzas`).", ""]
+          "- Materiais de piso especiais: `marmore` (xadrez, salas nobres), `gelo`, `cinzas`, `musgo`, `cascalho`, `palha` (celeiro, estabulo), `sal` (salinas), `barro` (casas de taipa), `carvao` (mina, forja). Bioma `vulcanico` com `lava`, `fumarola`, `cinzas`.",
+          "- Linha `palicada` desenha uma muralha de troncos apontados (fortes, acampamentos, aldeias cercadas).", ""]
     L += ["## Receitas por cena (combine, nao copie)", "",
           "- **Taverna/casa**: sala `madeira`, `balcao`, `lareira`, `mesa`+`cadeira`/`banco`, `barril`, `tapete`, `estante`, `janela`, `porta` dupla na entrada.",
           "- **Cripta/templo**: bioma `masmorra`, `sarcofago` (um `aberto`), `altar`, `fileira` de `pilar`, `candelabro`/`braseiro`, `teia`, `ossos`, `mancha`, `circulo_ritual`, `armadilha`.",
@@ -304,7 +400,15 @@ def markdown():
           "- **Forja/oficina**: `forja`, `bigorna`, `balcao`, `barril`, `caixote`, `armario`, `braseiro`.",
           "- **Acampamento**: `tenda`, `fogueira`, `banco`, `caldeirao`, `barricada` (sacos), `espetos`, `feno`, `barco` na margem.",
           "- **Vulcao**: bioma `vulcanico`, `lava` com `pedras_na_borda`, `fumarola`, `rochedo`, `cinzas`, `nevoa` baixa.",
-          "- **Ritual/chefe**: `circulo_ritual` com `cor`, `caldeirao`, `altar`, `trono`, `jaula`, `estatua`, `luz.escuridao` alta.", ""]
+          "- **Ritual/chefe**: `circulo_ritual` com `cor`, `caldeirao`, `altar`, `trono`, `jaula`, `estatua`, `runa`, `portal`, `luz.escuridao` alta.",
+          "- **Incendio**: `fogo` (varios, r 0.6 a 1.5) sobre caixotes, barris e carrocas; `fumaca` por cima; `brasas` e `mancha` queimado onde ja queimou; use `fases` para o fogo se espalhar.",
+          "- **Cais/porto**: regiao `agua` + `plataforma` (pier de madeira), `navio` atracado, `barco`, `cabeco` na borda do pier, `rede`, `ancora`, `guindaste`, `caixote`/`barril`/`sacos`.",
+          "- **Mina**: bioma `caverna`, `trilho` + `carrinho_mina`, `escora` atravessando o tunel a cada 4-6 quadrados, `minerio`, `balde`, `tocha`, `entulho`.",
+          "- **Fundicao/campanario**: `forno` estilo fundicao, `sino` (um `rachado`), `plataforma` metal como passarela, `escada_mao`, `engrenagem`, `corda`, `orgao`.",
+          "- **Cemiterio**: `fileira` de `lapide`, `tumulo`, `cova` aberta, `arvore_morta`, `cranios`, `urna`, `nevoa`, noite.",
+          "- **Praca de vila**: `poco`/`fonte`, `pelourinho` ou `forca`, `barraca`, `poste`, `placa`, `carrinho`, `cavalo` amarrado no `cocho`, `varal`, `lenha`.",
+          "- **Acampamento militar**: linha `palicada`, `tenda`, `estandarte`, `suporte_armas`, `catapulta`/`balista`, `boneco_treino`, `alvo`, `saco_dormir`, `fogueira`.",
+          "- **Interior rico**: `tapete`, `lustre`, `estante`, `prateleira`, `mesa_mapa`, `livros`, `velas`, `banheira`. Use o campo `ambiente` da sala para o resto da mobilia de enfeite.", ""]
     L += ["## Erros comuns", "",
           "- Porta/janela fora da parede: o gerador avisa. Coordenada da porta = centro da abertura, sobre a linha da parede.",
           "- `espalhar` que nao coube: o gerador avisa quantos couberam; aumente a area ou diminua `distancia_min`.",

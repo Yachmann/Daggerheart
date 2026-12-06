@@ -4,7 +4,7 @@ import math
 import numpy as np
 from PIL import Image, ImageDraw
 from .ruido import RES
-from . import sprites_casa, sprites_fora
+from . import sprites_casa, sprites_fora, sprites_lar, sprites_ermo
 
 W_ = lambda n, k: max(1, int(round(n * k)))
 
@@ -318,7 +318,7 @@ DESENHOS = {
     "lampiao": d_lampiao, "escada": d_escada,
 }
 TAMANHOS_EXTRA = {}
-for _m in (sprites_casa, sprites_fora):
+for _m in (sprites_casa, sprites_fora, sprites_lar, sprites_ermo):
     DESENHOS.update(_m.DESENHOS)
     TAMANHOS_EXTRA.update(_m.TAMANHOS)
 
@@ -328,7 +328,7 @@ LUZES = {
     "lampiao": [(0, 0, (255, 196, 108), 2.0, 0.55)],
     "altar": [(-.72, 0, (255, 190, 100), 2.2, .6), (.72, 0, (255, 190, 100), 2.2, .6)],
 }
-for _m in (sprites_casa, sprites_fora):
+for _m in (sprites_casa, sprites_fora, sprites_lar, sprites_ermo):
     LUZES.update(_m.LUZES)
 
 
