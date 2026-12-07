@@ -1,9 +1,9 @@
 // Aba "Mapas": galeria dos battlemaps gerados (python -m mapa) e conferência do JSON que a IA entrega.
 import { esc, icon, toast } from "../util.js";
 import { app } from "../main.js";
-import { TIPOS, VARIANTES, imgMarc, ler, gravar, ouvir, celulas, guardarCelulas, desenharNevoa, marcadoresHtml } from "../mapa-estado.js";
+import { TIPOS, VARIANTES, imgMarc, ler, gravar, ouvir, celulas, guardarCelulas, desenharNevoa, marcadoresHtml, tela, camera, TELA } from "../mapa-estado.js";
 
-// ferr: "ver" | "rev" (pincel que revela) | "esc" (pincel que esconde) | "marc" (põe marcador) | "apagar" (tira marcador)
+// ferr: "ver" | "rev" (pincel que revela) | "esc" (pincel que esconde) | "marc" (põe marcador) | "apagar" (tira marcador) | "cam" (move a câmera do projetor)
 const ui = { idx: null, erro: "", sel: null, fase: null, grade: false, zoom: 1, texto: "", conf: null, ferr: "ver", tipo: "fogo", tam: 1, pincel: 0, salas: {} };
 let carregando = false;
 
@@ -66,7 +66,7 @@ function visor(m) {
     ${[[1, "Ajustar"], [1.6, "160%"], [2.4, "240%"]].map(([z, n]) => `<button class="chip${ui.zoom === z ? " on" : ""}" data-act="mp-zoom" data-v="${z}">${n}</button>`).join("")}
   </div>
   ${painel(m)}
-  <div class="mapa-vista"><div class="mapa-img" id="mp-palco" data-ferr="${ui.ferr}" style="width:${ui.zoom * 100}%"><img src="${esc(f.imagem)}" alt="${esc(m.nome)}"><div class="marcs"></div><canvas class="nv"></canvas>${ui.grade ? `<div class="mapa-gr" style="background-size:calc(100% / ${cols}) calc(100% / ${rows})"></div>` : ""}<div class="sala-dica" hidden></div></div></div>
+  <div class="mapa-vista"><div class="mapa-img" id="mp-palco" data-ferr="${ui.ferr}" style="width:${ui.zoom * 100}%"><img src="${esc(f.imagem)}" alt="${esc(m.nome)}"><div class="marcs"></div><canvas class="nv"></canvas>${ui.grade ? `<div class="mapa-gr" style="background-size:calc(100% / ${cols}) calc(100% / ${rows})"></div>` : ""}<div class="sala-dica" hidden></div><div class="cam-dica" hidden></div></div></div>
   <div class="acts"><a class="btn hope" href="projetor.html?mapa=${encodeURIComponent(m.id)}&fase=${encodeURIComponent(f.id)}${ui.grade ? "&grade=1" : ""}" target="dh-projetor" title="Abre só o mapa, sem o site, para arrastar ao projetor. Na nova janela: F = tela cheia.">Projetar em tela cheia</a><a class="btn" href="${esc(f.imagem)}" download="${esc(m.id)}-${esc(f.id)}.jpg">${icon("copy")} Baixar imagem</a><button class="btn ghost" data-act="mp-json" data-id="${esc(m.id)}">Copiar JSON do mapa</button></div>
   <p class="muted small" style="margin-top:8px">Para imprimir no tamanho real, use os PNG de alta resolução em <code>mapas-hd/${esc(m.id)}/</code> (já com o DPI certo, com e sem grade).</p>`;
 }
@@ -79,8 +79,21 @@ function salasDe(m) {
 function painel(m) {
   const e = ler(m.id), nv = e.nevoa.ativa, salas = salasDe(m);
   const fb = (f, n, t) => `<button class="chip${ui.ferr === f ? " on" : ""}" data-act="mp-ferr" data-v="${f}"${t ? ` title="${esc(t)}"` : ""}>${n}</button>`;
+  const t = tela();
+  const calibrar = `projetor.html?mapa=${encodeURIComponent(m.id)}&calibrar=1`;
+  let proj;
+  if (!t) proj = `<div class="muted small" style="margin-bottom:4px">Projetor: <b>escala não calibrada</b> — o mapa aparece encaixado na tela e o tamanho do quadrado muda de mapa para mapa.</div>
+    <div class="scroll-x"><a class="chip on" href="${calibrar}" target="dh-projetor">Calibrar escala dos tokens</a></div>`;
+  else {
+    const k = camera(e, m, t);
+    proj = `<div class="muted small" style="margin-bottom:4px">Projetor: ${e.inteiro ? "<b>mapa inteiro</b> (fora de escala)" : `<b>escala real</b> (1 quadrado = 2,5 cm) · aparecem ${Math.floor(k.vw)}×${Math.floor(k.vh)} de ${m.grade[0]}×${m.grade[1]} quadrados — o retângulo tracejado no mapa`}</div>
+    <div class="scroll-x"><button class="chip${e.inteiro ? "" : " on"}" data-act="mp-inteiro" data-v="0">Escala real</button><button class="chip${e.inteiro ? " on" : ""}" data-act="mp-inteiro" data-v="1">Mapa inteiro</button>
+      ${e.inteiro ? "" : `${fb("cam", "Mover câmera", "Toque ou arraste no mapa para escolher o que o projetor mostra")}<button class="chip" data-act="mp-centro">Centralizar</button>`}
+      <a class="chip" href="${calibrar}" target="dh-projetor">Recalibrar</a></div>`;
+  }
   return `<details class="card" open style="margin:0 0 10px;padding:10px 12px"><summary style="cursor:pointer;font-weight:700">Mesa ao vivo <span class="muted small" style="font-weight:400">— o que você faz aqui aparece na janela do projetor</span></summary>
-    <div style="margin-top:8px"><div class="muted small" style="margin-bottom:4px">Névoa de guerra (esconde partes do mapa dos jogadores; você continua vendo, escurecido)</div>
+    <div style="margin-top:8px">${proj}</div>
+    <div style="margin-top:10px"><div class="muted small" style="margin-bottom:4px">Névoa de guerra (esconde partes do mapa dos jogadores; você continua vendo, escurecido)</div>
     <div class="scroll-x"><button class="chip${nv ? " on" : ""}" aria-pressed="${nv}" data-act="mp-nv">Névoa ${nv ? "ligada" : "desligada"}</button>
       ${nv ? `<button class="chip" data-act="mp-tudo" data-v="1">Revelar tudo</button><button class="chip" data-act="mp-tudo" data-v="0">Esconder tudo</button>` : ""}</div>
     ${nv && salas.length ? `<div class="scroll-x" style="margin-top:6px"><span class="muted small" style="align-self:center">Salas:</span>${salas.map((s, i) => `<button class="chip" data-act="mp-sala" data-sala="${i}" data-i="${i}">${esc(s.rot)}</button>`).join("")}</div>` : ""}
@@ -101,12 +114,23 @@ function montarPalco() {
   el._ok = true;
   const [cols, rows] = m.grade;
   const cv = el.querySelector("canvas"), mk = el.querySelector(".marcs"), dica = el.querySelector(".sala-dica");
-  const desenhar = () => { const e = ler(m.id); desenharNevoa(cv, e, cols, rows, 0.62); mk.innerHTML = marcadoresHtml(e, cols, rows); };
+  const camEl = el.querySelector(".cam-dica");
+  const desenharCam = () => {
+    const e = ler(m.id), t = tela();
+    if (!t || e.inteiro) { camEl.hidden = true; return; }
+    const k = camera(e, m, t), x0 = Math.max(0, k.x - k.vw / 2), y0 = Math.max(0, k.y - k.vh / 2);
+    const x1 = Math.min(cols, k.x + k.vw / 2), y1 = Math.min(rows, k.y + k.vh / 2);
+    Object.assign(camEl.style, { left: (x0 / cols) * 100 + "%", top: (y0 / rows) * 100 + "%", width: ((x1 - x0) / cols) * 100 + "%", height: ((y1 - y0) / rows) * 100 + "%" });
+    camEl.hidden = false;
+  };
+  const desenhar = () => { const e = ler(m.id); desenharNevoa(cv, e, cols, rows, 0.62); mk.innerHTML = marcadoresHtml(e, cols, rows); desenharCam(); };
   desenhar();
   if (desligaOuvinte) desligaOuvinte();
   desligaOuvinte = ouvir(id => {
+    if (id === TELA) { app.render(true); return; } // calibração ou tamanho da janela do projetor mudou
     if (!ui.sel || id !== ui.sel) return;
     const e = ler(id);
+    if (!!e.inteiro !== !!el._inteiro) { app.render(true); return; }
     if ((e.fase || null) !== ui.fase || !!e.grade !== ui.grade) { ui.fase = e.fase; ui.grade = !!e.grade; app.render(true); return; } // fase/grade mudaram no projetor
     desenhar();
   });
@@ -120,11 +144,14 @@ function montarPalco() {
     }
     if (mudou) { guardarCelulas(e, arr); gravar(m.id, e); desenhar(); }
   };
-  let pintando = false;
+  el._inteiro = !!ler(m.id).inteiro;
+  const apontarCam = (x, y) => { const e = ler(m.id), t = tela(); if (!t) return; e.cam = { x, y }; const k = camera(e, m, t); e.cam = { x: k.x, y: k.y }; gravar(m.id, e); desenharCam(); };
+  let pintando = false, camArrasto = false;
   el.addEventListener("pointerdown", ev => {
     if (ui.ferr === "ver" || ev.button > 0) return;
     const [x, y] = pos(ev), e = ler(m.id);
-    if (ui.ferr === "rev" || ui.ferr === "esc") { pintando = true; el.setPointerCapture(ev.pointerId); pintar(x, y, ui.ferr === "rev"); }
+    if (ui.ferr === "cam") { camArrasto = true; el.setPointerCapture(ev.pointerId); apontarCam(x, y); }
+    else if (ui.ferr === "rev" || ui.ferr === "esc") { pintando = true; el.setPointerCapture(ev.pointerId); pintar(x, y, ui.ferr === "rev"); }
     else if (ui.ferr === "marc") {
       const s = ui.tam, px = s % 2 ? Math.floor(x) + 0.5 : Math.round(x), py = s % 2 ? Math.floor(y) + 0.5 : Math.round(y);
       e.marc.push({ i: Date.now() + "-" + ++marcaId, t: ui.tipo, v: 1 + Math.floor(Math.random() * VARIANTES), x: px, y: py, s });
@@ -136,8 +163,8 @@ function montarPalco() {
     }
     ev.preventDefault();
   });
-  el.addEventListener("pointermove", ev => { if (pintando) { const [x, y] = pos(ev); pintar(x, y, ui.ferr === "rev"); } });
-  const fim = () => { pintando = false; };
+  el.addEventListener("pointermove", ev => { if (camArrasto) { const [x, y] = pos(ev); apontarCam(x, y); return; } if (pintando) { const [x, y] = pos(ev); pintar(x, y, ui.ferr === "rev"); } });
+  const fim = () => { pintando = false; camArrasto = false; };
   el.addEventListener("pointerup", fim); el.addEventListener("pointercancel", fim);
   // realce da sala ao passar o mouse no botão dela
   el._dica = i => {
@@ -203,6 +230,8 @@ export async function on(a, el) {
       break;
     }
     case "mp-ferr": ui.ferr = el.dataset.v; if (ui.ferr === "rev" || ui.ferr === "esc") alterar(e => { e.nevoa.ativa = true; }); break;
+    case "mp-inteiro": alterar(e => { e.inteiro = el.dataset.v === "1"; }); if (ui.ferr === "cam") ui.ferr = "ver"; break;
+    case "mp-centro": alterar(e => { e.cam = null; }); break;
     case "mp-pincel": ui.pincel = +el.dataset.v; break;
     case "mp-tipo": ui.ferr = "marc"; ui.tipo = el.dataset.v; break;
     case "mp-tam": ui.tam = +el.dataset.v; break;

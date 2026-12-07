@@ -118,6 +118,7 @@ copie a resposta da IA  ->  gerar-mapa.cmd (duplo clique)  ->  aba Mestre > Mapa
 ```
 
 **Sem computador (celular):** cole a resposta da IA num arquivo novo em `mapas/specs/` pelo site/app do GitHub (*Add file → Create new file*, commit na `main`). O workflow `.github/workflows/gerar-mapas.yml` desenha, publica em `mapas/` e anexa a versão HD à execução (*Artifacts*). Erro de JSON deixa a execução vermelha com a lista de problemas no resumo. Passo a passo em `mapas/specs/README.md`. Só funciona depois que o workflow estiver na `main`.
+- **Projetor em escala real:** na janela do projetor, clique em **Calibrar escala** uma vez (em tela cheia, com o projetor já posicionado) e ajuste até cada quadrado ter 2,5 cm na mesa. A partir daí todo mapa aparece com o quadrado do tamanho da base dos tokens físicos; mapa maior que a tela vira uma câmera: arraste no projetor, use as setas, ou na aba Mapas escolha **Mover câmera** e toque no mapa (o retângulo tracejado mostra o que está projetado). **Mapa inteiro** encaixa tudo na tela, fora de escala. A calibração fica salva no navegador daquele computador. As imagens do site têm 72 px por quadrado (`PX_SITE` em `mapa/saida.py`) para não borrar em escala real.
 - O validador também dá avisos de coerência: nome fala em incêndio/cais/cemitério sem os objetos correspondentes, e salas grandes quase vazias sem `ambiente`.
 
 - `python -m mapa gerar arquivo.json` (ou `--area-transferencia`, ou `-` para stdin). `--preview` desenha em baixa resolução em segundos.

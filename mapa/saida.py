@@ -20,7 +20,12 @@ def slug(nome):
     return re.sub(r"[^a-z0-9]+", "-", s).strip("-") or "mapa"
 
 
-def _web(im, largura=2000, qualidade=86):
+PX_SITE = 72      # pixels por quadrado na imagem do site: o projetor em escala real mostra ~30-60 px por quadrado
+MAX_SITE = 7000   # lado maior, para o JPG nao passar de poucos MB
+
+
+def _web(im, cols, rows):
+    largura = round(min(cols * PX_SITE, MAX_SITE * cols / max(cols, rows)))
     if im.width > largura:
         im = im.resize((largura, round(im.height * largura / im.width)), Image.Resampling.LANCZOS)
     return im
@@ -66,7 +71,7 @@ def gerar(spec_bruto, px=None, preview=False, site=True, log=print):
         pasta.mkdir(parents=True, exist_ok=True)
         meta = []
         for f in fases_out:
-            _web(f["_im"]).save(pasta / f"{f['id']}.jpg", quality=86, optimize=True)
+            _web(f["_im"], *spec["grade"]).save(pasta / f"{f['id']}.jpg", quality=86, optimize=True)
             meta.append({"id": f["id"], "nome": f["nome"], "imagem": f"mapas/{nome}/{f['id']}.jpg"})
         th = fases_out[0]["_im"]
         th.resize((640, round(th.height * 640 / th.width)), Image.Resampling.LANCZOS).save(pasta / "thumb.jpg", quality=80)
@@ -78,7 +83,12 @@ def gerar(spec_bruto, px=None, preview=False, site=True, log=print):
             "cm_por_quadrado": spec["cm_por_quadrado"], "fases": meta, "thumb": f"mapas/{nome}/thumb.jpg",
             "spec": f"mapas/{nome}/spec.json", "criado": datetime.now().strftime("%Y-%m-%d %H:%M"),
         }
-        idx["mapas"] = [m for m in idx["mapas"] if m["id"] != nome] + [entrada]
+        velho = next((i for i, m in enumerate(idx["mapas"]) if m["id"] == nome), None)
+        if velho is None:
+            idx["mapas"].append(entrada)
+        else:  # redesenhado: fica no mesmo lugar da lista e guarda a data de criacao
+            entrada["criado"] = idx["mapas"][velho].get("criado", entrada["criado"])
+            idx["mapas"][velho] = entrada
         idx_path.write_text(json.dumps(idx, ensure_ascii=False, indent=2), encoding="utf-8")
         log(f"  site: {pasta}")
     for f in fases_out:

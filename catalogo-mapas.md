@@ -9,7 +9,7 @@ Campos marcados com * sao obrigatorios. Coordenadas em QUADRADOS DA GRADE, orige
 - `versao`*: inteiro - sempre 1
 - `nome`*: str - titulo do mapa
 - `descricao`: str - uma linha sobre o local (aparece no site)
-- `grade`*: grade - [colunas, linhas] em quadrados (8 a 60)
+- `grade`*: grade - [colunas, linhas] em quadrados (8 a 60); o projetor em escala real mostra ~30x18 de cada vez, entao a area de cada luta deve caber nisso
 - `bioma`*: floresta|planicie|deserto|neve|pantano|caverna|masmorra|cidade|vulcanico - terreno de fundo
 - `seed`: inteiro - mesmo numero = mesmo mapa (padrao 1)
 - `px_por_quadrado`: inteiro - resolucao, 40 a 140 (padrao 100)

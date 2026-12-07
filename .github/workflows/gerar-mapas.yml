@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       arquivos:
-        description: "Arquivos para gerar (separados por espaço). Vazio = todos de mapas/specs/"
+        description: "Arquivos para gerar (separados por espaço). Vazio = todos de mapas/specs/. Escreva publicados para redesenhar todos os mapas do site"
         required: false
         default: ""
 
@@ -47,7 +47,9 @@ jobs:
           ANTES: ${{ github.event.before }}
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            if [ -n "$ENTRADA" ]; then
+            if [ "$ENTRADA" = "publicados" ]; then
+              ls mapas/*/spec.json > /tmp/lista
+            elif [ -n "$ENTRADA" ]; then
               printf '%s\n' $ENTRADA > /tmp/lista
             else
               find mapas/specs -type f > /tmp/lista
