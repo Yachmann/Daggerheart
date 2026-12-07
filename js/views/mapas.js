@@ -4,7 +4,9 @@ import { app } from "../main.js";
 import { TIPOS, VARIANTES, imgMarc, ler, gravar, ouvir, celulas, guardarCelulas, desenharNevoa, marcadoresHtml, tela, camera, TELA, reveladoEm } from "../mapa-estado.js";
 import { camadasSvg, tokensHtml, tokenEm, encaixa, areaEm, distancia, faixa, CONDS, CORES, ALCANCES, tokenArte, COR_TIPO } from "../mapa-camadas.js";
 import { reduzirImagem } from "../imagem.js";
-import { GM, soBatalhas, achaBatalha, salvarGM, naMesaAtiva, achaAdv } from "../gm.js";
+import { GM, soBatalhas, achaBatalha, salvarGM, naMesaAtiva, achaAdv, TIPO_PT } from "../gm.js";
+import { unidadeOn } from "./unidades.js";
+import { pipsU } from "./mestre-ui.js";
 import { S, fichasDaMesa } from "../store.js";
 import { FIGURAS, valido as mkValido } from "../marcadores.js";
 
@@ -59,7 +61,9 @@ function conferir(t) {
 function lista() {
   const ms = [...(ui.idx.mapas || [])].reverse();
   if (!ms.length) return `<div class="empty"><h3>Nenhum mapa ainda</h3><p>Gere um com <code>python -m mapa gerar</code> (veja "Como gerar" abaixo). Os mapas aparecem aqui sozinhos.</p></div>`;
-  return `<div class="mapa-lista">${ms.map(m => `<button class="mapa-card" data-act="mp-abrir" data-id="${esc(m.id)}"><img src="${esc(m.thumb)}" alt="" loading="lazy"><span class="mc-t"><b>${esc(m.nome)}</b><small>${m.grade[0]}×${m.grade[1]} · ${m.fases.length} fase${m.fases.length > 1 ? "s" : ""}</small></span></button>`).join("")}</div>`;
+  const bl = ui.ligar && achaBatalha(ui.ligar);
+  const aviso = bl ? `<div class="note info" style="margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="grow">Escolha o mapa onde acontece <b>${esc(bl.nome || "a batalha")}</b>.</span><button class="btn sm ghost" data-act="mp-ligar-cancelar">Cancelar</button></div>` : "";
+  return `${aviso}<div class="mapa-lista">${ms.map(m => `<button class="mapa-card" data-act="mp-abrir" data-id="${esc(m.id)}"><img src="${esc(m.thumb)}" alt="" loading="lazy"><span class="mc-t"><b>${esc(m.nome)}</b><small>${m.grade[0]}×${m.grade[1]} · ${m.fases.length} fase${m.fases.length > 1 ? "s" : ""}</small>${(b => b ? `<small class="mc-bat">⚔ ${esc(b.nome || "Batalha")}</small>` : "")(batalhaDoMapa(m))}</span></button>`).join("")}</div>`;
 }
 
 // Ícones da barra de ferramentas do mapa (traço, viewBox 24)
@@ -96,7 +100,7 @@ function visor(m) {
   <div class="mq-topo"><div class="grow"><h2 style="margin:0">${esc(m.nome)}</h2>${m.descricao ? `<p class="muted small" style="margin:2px 0 0">${esc(m.descricao)}</p>` : ""}</div>
     <a class="btn hope" href="projetor.html?mapa=${encodeURIComponent(m.id)}&fase=${encodeURIComponent(f.id)}${ui.grade ? "&grade=1" : ""}" target="dh-projetor" title="Abre só o mapa numa janela para arrastar ao projetor (F = tela cheia)">Abrir projetor</a></div>
   ${m.fases.length > 1 ? `<div class="mq-chips" style="margin:8px 0 0"><span class="muted small">Fase:</span>${m.fases.map(x => `<button class="chip${x.id === f.id ? " on" : ""}" data-act="mp-fase" data-v="${esc(x.id)}">${esc(x.nome)}</button>`).join("")}</div>` : ""}
-  <div class="mq">
+  <div class="mq-wrap${batalhaDoMapa(m) ? " com-bat" : ""}"><div class="mq">
     <div class="mapa-vista"><div class="mapa-img" id="mp-palco" data-ferr="${ui.ferr}" style="width:${ui.zoom * 100}%"><img src="${esc(f.imagem)}" alt="${esc(m.nome)}"><div class="marcs"></div><div class="cm-wrap"></div><canvas class="nv"></canvas>${ui.grade ? `<div class="mapa-gr" style="background-size:calc(100% / ${cols}) calc(100% / ${rows})"></div>` : ""}<div class="mtks"></div><div class="sala-dica" hidden></div><div class="cam-dica" hidden></div></div></div>
     <div class="mq-barra" role="toolbar" aria-label="Ferramentas do mapa">
       ${ferr.map(([k, n, d]) => `<button class="mq-bt${ui.ferr === k ? " on" : ""}" data-act="mp-ferr" data-v="${k}" title="${esc(d)}" aria-pressed="${ui.ferr === k}">${ic(k)}<span>${n}</span></button>`).join("")}
@@ -104,7 +108,7 @@ function visor(m) {
       <button class="mq-bt${ui.grade ? " on" : ""}" data-act="mp-grade" title="Grade (também no projetor)" aria-pressed="${ui.grade}">${ic("grade")}<span>Grade</span></button>
     </div>
     ${opcoes(m, e)}${painelToken(m)}
-  </div>
+  </div>${painelBatalha(m, e)}</div>
   ${abas(m, e)}
   <div class="acts"><a class="btn sm" href="${esc(f.imagem)}" download="${esc(m.id)}-${esc(f.id)}.jpg">${icon("copy")} Baixar imagem</a><button class="btn sm ghost" data-act="mp-json" data-id="${esc(m.id)}">Copiar JSON do mapa</button></div>
   <p class="muted small" style="margin-top:8px">Para imprimir no tamanho real, use os PNG de alta resolução em <code>mapas-hd/${esc(m.id)}/</code> (já com o DPI certo, com e sem grade).</p>`;
@@ -179,6 +183,88 @@ const HEX = /^#[0-9a-f]{6}$/i;
 const iniciais = n => String(n || "?").trim().split(/\s+/).slice(0, 2).map(p => p[0]).join("").toUpperCase();
 const batalhasRecentes = () => soBatalhas().filter(naMesaAtiva).sort((a, b) => (b.criadaEm || 0) - (a.criadaEm || 0)).slice(0, 8);
 
+// ---------- batalha ligada ao mapa ----------
+// Uma batalha guarda o mapa onde acontece (b.mapa). No mapa, a ligada é a que está em andamento; senão, a mais recente.
+const ORDEM_ST = { ativa: 0, prep: 1, fim: 2 };
+function batalhaDoMapa(m) {
+  const l = soBatalhas().filter(b => b.mapa === m.id);
+  return l.sort((a, b) => (ORDEM_ST[a.status] ?? 1) - (ORDEM_ST[b.status] ?? 1) || (b.criadaEm || 0) - (a.criadaEm || 0))[0] || null;
+}
+function ligar(b, mapaId) {
+  soBatalhas().forEach(x => { if (x !== b && x.mapa === mapaId) delete x.mapa; });
+  b.mapa = mapaId; salvarGM();
+}
+const tokenDaUnidade = (e, b, u) => e.tok.find(t => t.k === "adv" && t.bat === b.id && t.ref === u.id);
+const STATUS_B = { prep: "Preparação", ativa: "Em andamento", fim: "Encerrada" };
+
+// Coluna ao lado do mapa: Medo e os adversários da batalha ligada, para mestrar sem trocar de página.
+function painelBatalha(m, e) {
+  const b = batalhaDoMapa(m);
+  if (!b) {
+    const bs = batalhasRecentes();
+    return `<aside class="mq-bat vazio"><div class="mq-rot" style="margin-top:0">Ligar uma batalha a este mapa</div>
+      <p class="mq-dica">Com a batalha ligada, você controla PV, Estresse, condições e Medo daqui, e põe os adversários no mapa.</p>
+      <div class="mq-chips">${bs.length ? bs.map(x => `<button class="chip" data-act="mp-bat-ligar" data-id="${esc(x.id)}">${esc(x.nome || "Batalha")}</button>`).join("") : `<span class="muted small">Nenhuma batalha nesta mesa. Crie uma na aba Batalhas.</span>`}</div></aside>`;
+  }
+  const medo = b.medo || 0, fora = b.unidades.filter(u => !tokenDaUnidade(e, b, u)).length;
+  const pcs = e.tok.filter(t => t.k === "pc");
+  return `<aside class="mq-bat">
+    <div class="mqb-h"><div class="grow"><div class="muted small">Batalha ligada · ${STATUS_B[b.status || "prep"]}</div><b>${esc(b.nome || "Batalha")}</b></div>
+      <a class="btn sm ghost" href="#/mestre/batalha/${esc(b.id)}" title="Página completa da batalha">Abrir</a><button class="mq-x" data-act="mp-bat-desligar" title="Desligar a batalha deste mapa" aria-label="Desligar">×</button></div>
+    ${(b.status || "prep") === "prep" ? `<button class="btn sm hope" data-act="mp-bat-iniciar" style="width:100%;margin-bottom:8px">Iniciar batalha</button>` : ""}
+    <div class="mqb-medo"><span class="lb">Medo <b>${medo}</b></span><button class="icon-btn" data-act="mp-medod" data-v="-1" aria-label="Menos medo" ${medo ? "" : "disabled"}>−</button><div class="pips fear">${Array.from({ length: 12 }, (_, i) => `<button class="pip${i < medo ? " on" : ""}" data-act="mp-medo" data-i="${i}" aria-label="${i + 1}"></button>`).join("")}</div><button class="icon-btn" data-act="mp-medod" data-v="1" aria-label="Mais medo" ${medo >= 12 ? "disabled" : ""}>+</button></div>
+    ${fora ? `<button class="btn sm" data-act="mp-bat-todos" style="width:100%;margin:6px 0">Pôr no mapa os ${fora} que faltam${b.mesa ? " (e os jogadores)" : ""}</button>` : ""}
+    <div class="mqb-lista">${b.unidades.map(u => {
+      const t = tokenDaUnidade(e, b, u), sel = t && t.i === ui.tokSel, morto = u.hp >= u.hpMax;
+      const img = t ? t.img : imagemAdv({ adv: u.ref, n: u.name }, u.mk);
+      return `<div class="mqb-u${sel ? " sel" : ""}${morto ? " dead" : ""}" style="--tk:${COR_TIPO[u.type] || CORES[0]}">
+        <button class="mqb-av" data-act="mp-bat-sel" data-id="${esc(u.id)}" style="background-image:url('${esc(img)}')" title="${t ? "Selecionar no mapa" : "Pôr no mapa"}">${mkValido(u.mk) ? `<b>${u.mk.n}</b>` : ""}</button>
+        <div class="mqb-c"><button class="mqb-n" data-act="mp-bat-sel" data-id="${esc(u.id)}">${esc(u.name)}<span>${esc(TIPO_PT[u.type] || u.type || "")}${t ? "" : " · fora do mapa"}${t && t.oc ? " · escondido" : ""}</span></button>
+          <div class="mqb-pips"><span class="lb">PV</span><div class="pips pv">${pipsU(u.hpMax, u.hp, "uhp", u.id)}</div></div>
+          ${u.stMax ? `<div class="mqb-pips"><span class="lb">Est</span><div class="pips es">${pipsU(u.stMax, u.st, "ust", u.id)}</div></div>` : ""}
+          ${(u.cond || []).length ? `<div class="mqb-cond">${u.cond.map(c => `<span>${esc(c)}</span>`).join("")}</div>` : ""}</div>
+      </div>`;
+    }).join("") || `<p class="mq-dica">Esta batalha ainda não tem adversários.</p>`}</div>
+    ${pcs.length ? `<div class="mq-rot">Jogadores no mapa</div><div class="mq-chips">${pcs.map(t => `<button class="chip${ui.tokSel === t.i ? " on" : ""}" data-act="mp-tk-sel" data-v="${esc(t.i)}">${bola(t.cor || CORES[1])}${esc(t.n)}</button>`).join("")}</div>` : ""}
+  </aside>`;
+}
+
+// PV, Estresse e dano do adversário ligado, no quadro do token. Usa as mesmas ações da página da batalha.
+function controlesUnidade(u) {
+  return `<div class="mqb-unid">
+    <div class="mqb-pips"><span class="lb">PV <b>${u.hp}/${u.hpMax}</b></span><div class="pips pv">${pipsU(u.hpMax, u.hp, "uhp", u.id)}</div></div>
+    ${u.stMax ? `<div class="mqb-pips"><span class="lb">Est <b>${u.st}/${u.stMax}</b></span><div class="pips es">${pipsU(u.stMax, u.st, "ust", u.id)}</div></div>` : ""}
+    <div class="mqb-dano"><input type="number" min="1" inputmode="numeric" placeholder="Dano" data-k="dm${esc(u.id)}" aria-label="Dano recebido"><button class="btn sm hope" data-act="udmg" data-id="${esc(u.id)}">Aplicar</button><span class="muted small">Lim. ${u.maj ?? "–"}/${u.sev ?? "–"}</span></div>
+    <div class="mq-chips"><button class="chip" data-act="uhab" data-id="${esc(u.id)}">Habilidades</button>${u.hp >= u.hpMax ? `<button class="chip" data-act="mp-bat-revive" data-id="${esc(u.id)}">Desfazer derrota</button>` : `<button class="chip" data-act="udie" data-id="${esc(u.id)}">✕ Derrotar</button>`}</div>
+  </div>`;
+}
+const batalhaDaUnidade = id => soBatalhas().find(b => b.unidades.some(u => u.id === id)) || null;
+
+// Ações de adversário (uhp, ust, udmg, uhab…) vindas do mapa: mesmas regras da página da batalha.
+export function unidade(a, el) {
+  const b = el.dataset.id && batalhaDaUnidade(el.dataset.id);
+  if (!b) return false;
+  const ctx = { reg: () => b, ed: fn => { fn(b); salvarGM(); app.render(true); }, edQuiet: fn => { fn(b); salvarGM(); } };
+  return unidadeOn(a, el, ctx);
+}
+
+// Vindo da página da batalha: #/mestre?aba=mapas&mapa=<id> abre o mapa; &ligar=<batalha> escolhe o mapa para ela.
+export function query(q) {
+  if (!q.mapa && !q.ligar) return;
+  if (q.ligar) ui.ligar = q.ligar;
+  if (q.mapa) abrir(q.mapa);
+  history.replaceState(null, "", "#/mestre?aba=mapas");
+}
+function abrir(id) {
+  ui.sel = id; ui.zoom = 1; ui.tokSel = null;
+  const e = ler(ui.sel); ui.fase = e.fase; ui.grade = !!e.grade; ui.ferr = e.tok.length ? "tok" : "ver";
+}
+function pedirSalas(m) {
+  if (!m || ui.salas[m.id]) return;
+  ui.salas[m.id] = {};
+  fetch(m.spec, { cache: "no-store" }).then(r => r.json()).then(j => { ui.salas[m.id] = j; app.render(true); }).catch(() => {});
+}
+
 // Quadro flutuante do token escolhido (canto do mapa).
 function painelToken(m) {
   const e = ler(m.id), t = ui.tokSel && e.tok.find(k => k.i === ui.tokSel);
@@ -188,7 +274,8 @@ function painelToken(m) {
   const outros = e.tok.filter(k => k.i !== t.i && !k.oc).map(k => ({ k, q: distancia(t, k) })).sort((a, b) => a.q - b.q).slice(0, 8);
   return `<aside class="mq-tok" style="--tk:${esc(t.cor || "#5fd3ff")}">
     <div class="mq-tok-h"><span class="mq-tok-av"${t.img ? ` style="background-image:url('${esc(t.img)}')"` : ""}>${t.img ? "" : esc(t.ab || "?")}</span><div class="grow"><b>${esc(t.n || "Token")}</b><div class="muted small">${t.k === "pc" ? "Jogador" : "Adversário"}${u ? " · ligado à " + (t.k === "pc" ? "ficha" : "batalha") : ""}</div></div><button class="mq-x" data-act="mp-tk-fechar" aria-label="Fechar">×</button></div>
-    <div class="mq-chips">${ch("mp-tk-foco", t.foco, "★ Holofote", "", ' title="Destaca quem está agindo agora"')}${ch("mp-tk-alc", e.alc === t.i, "◎ Alcances", "", ' title="Anéis de Corpo a Corpo, Muito Perto, Perto e Longe"')}${t.k === "adv" ? ch("mp-tk-fora", t.fora, "✕ Derrotado", "", u ? ' title="Vem dos PV da batalha"' : "") : ""}</div>
+    <div class="mq-chips">${ch("mp-tk-foco", t.foco, "★ Holofote", "", ' title="Destaca quem está agindo agora"')}${ch("mp-tk-alc", e.alc === t.i, "◎ Alcances", "", ' title="Anéis de Corpo a Corpo, Muito Perto, Perto e Longe"')}${t.k === "adv" && !u ? ch("mp-tk-fora", t.fora, "✕ Derrotado") : ""}</div>
+    ${t.k === "adv" && u ? controlesUnidade(u) : ""}
     <div class="mq-rot">Condições</div>
     <div class="mq-chips">${CONDS.map(c => ch("mp-tk-cond", conds.includes(c.n), bola(c.c) + esc(c.n), c.n)).join("")}${conds.filter(c => !CONDS.some(k => k.n === c)).map(c => ch("mp-tk-cond", true, esc(c), c)).join("")}${ch("mp-tk-cond-outra", false, "+ outra")}</div>
     ${(t.condF || []).length ? `<p class="mq-dica">Na ficha do jogador: ${t.condF.map(esc).join(", ")}</p>` : ""}
@@ -220,6 +307,7 @@ function sincronizar(m) {
       if (img !== t.img) { t.img = img; mudou = true; }
       const fora = v.hp >= v.hpMax;
       if (fora !== !!t.fora || !igual(t.cond, v.cond) || v.name !== t.n) { t.fora = fora; t.cond = [...(v.cond || [])]; t.n = v.name; mudou = true; }
+      if (!t.pv || t.pv[0] !== v.hp || t.pv[1] !== v.hpMax) { t.pv = [v.hp, v.hpMax]; mudou = true; }
     } else {
       const c = (v.data && v.data.st && v.data.st.cond) || [];
       if (!igual(t.condF, c)) { t.condF = [...c]; mudou = true; }
@@ -439,7 +527,7 @@ export function aba() {
   carregar();
   if (!ui.idx) return `<div class="loading"><div class="spin"></div></div>`;
   const m = ui.sel && achar(ui.sel);
-  if (m) setTimeout(montarPalco, 0);
+  if (m) { pedirSalas(m); setTimeout(montarPalco, 0); }
   return `${ui.erro ? `<div class="note info" style="margin-bottom:12px">Não consegui ler <code>mapas/index.json</code> (${esc(ui.erro)}). Gere um mapa primeiro.</div>` : ""}${m ? visor(m) : lista()}${m ? "" : gerar()}`;
 }
 
@@ -456,12 +544,38 @@ export async function change(k, el) {
 export async function on(a, el) {
   switch (a) {
     case "mp-abrir": {
-      ui.sel = el.dataset.id; ui.zoom = 1; ui.tokSel = null;
-      const e = ler(ui.sel); ui.fase = e.fase; ui.grade = !!e.grade; ui.ferr = e.tok.length ? "tok" : "ver";
-      const m = achar(ui.sel);
-      if (m && !ui.salas[m.id]) fetch(m.spec, { cache: "no-store" }).then(r => r.json()).then(j => { ui.salas[m.id] = j; }).catch(() => { ui.salas[m.id] = {}; }).finally(() => app.render(true));
+      if (ui.ligar) { const b = achaBatalha(ui.ligar); ui.ligar = null; if (b) { ligar(b, el.dataset.id); toast(`“${b.nome || "Batalha"}” ligada a este mapa`); } }
+      abrir(el.dataset.id);
       break;
     }
+    case "mp-ligar-cancelar": ui.ligar = null; break;
+    case "mp-bat-ligar": { const b = achaBatalha(el.dataset.id); if (b) ligar(b, ui.sel); break; }
+    case "mp-bat-desligar": { const b = batalhaDoMapa(achar(ui.sel)); if (b && confirm(`Desligar “${b.nome || "Batalha"}” deste mapa? Os tokens continuam no mapa.`)) { delete b.mapa; salvarGM(); } break; }
+    case "mp-bat-iniciar": { const b = batalhaDoMapa(achar(ui.sel)); if (b) { b.status = "ativa"; salvarGM(); toast("Batalha iniciada"); } break; }
+    case "mp-medo": case "mp-medod": {
+      const b = batalhaDoMapa(achar(ui.sel)); if (!b) return true;
+      const v = b.medo || 0, i = +el.dataset.i;
+      b.medo = a === "mp-medo" ? (v === i + 1 ? i : i + 1) : Math.max(0, Math.min(12, v + +el.dataset.v));
+      salvarGM(); break;
+    }
+    case "mp-bat-todos": {
+      const m = achar(ui.sel), b = batalhaDoMapa(m); if (!b) return true;
+      const [p, n] = trazerBatalha(m, b);
+      toast(`${n} adversário(s)${p ? ` e ${p} jogador(es)` : ""} no mapa`); ui.ferr = "tok";
+      break;
+    }
+    case "mp-bat-sel": {
+      const m = achar(ui.sel), b = batalhaDoMapa(m), u = b && b.unidades.find(x => x.id === el.dataset.id); if (!u) return true;
+      let t = tokenDaUnidade(ler(m.id), b, u);
+      if (!t) {
+        const e = ler(m.id), [cx, cy] = centroVista(e, m); t = tokenAdv(b, u);
+        const [c] = casasLivres(e, m, cx, cy, [t.s]); if (!c) { toast("Não há espaço livre no mapa"); return true; }
+        t.x = c[0]; t.y = c[1]; e.tok.push(t); gravar(m.id, e);
+      }
+      ui.tokSel = ui.tokSel === t.i ? null : t.i; ui.ferr = "tok";
+      break;
+    }
+    case "mp-bat-revive": { const b = batalhaDaUnidade(el.dataset.id), u = b && b.unidades.find(x => x.id === el.dataset.id); if (u) { u.hp = Math.max(0, u.hpMax - 1); salvarGM(); } break; }
     case "mp-voltar": ui.sel = null; break;
     case "mp-fase": ui.fase = el.dataset.v; alterar(e => { e.fase = ui.fase; }); break;
     case "mp-grade": ui.grade = !ui.grade; alterar(e => { e.grade = ui.grade; }); break;

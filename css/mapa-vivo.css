@@ -31,6 +31,8 @@
 .mtk-num{position:absolute; right:-6cqw; bottom:-6cqw; min-width:36cqw; height:36cqw; padding:0 4cqw; border-radius:20cqw; background:#111; border:4cqw solid var(--tk); color:#fff; font:800 24cqw/28cqw system-ui,sans-serif; text-align:center; box-sizing:border-box}
 .mtk-cond{position:absolute; left:50%; top:-14cqw; transform:translateX(-50%); display:flex; gap:3cqw}
 .mtk-cond i{display:block; width:24cqw; height:24cqw; border-radius:50%; border:3cqw solid #000; color:#000; font:900 15cqw/18cqw system-ui,sans-serif; font-style:normal; text-align:center; box-sizing:border-box}
+.mtk-pv{position:absolute; left:8%; right:8%; bottom:-2cqw; height:12cqw; border-radius:6cqw; background:#000c; border:2cqw solid #000; overflow:hidden; box-sizing:border-box}
+.mtk-pv i{display:block; height:100%; background:#e5484d}
 .mtk-nome{position:absolute; left:50%; top:100%; transform:translateX(-50%); margin-top:3cqw; padding:2cqw 7cqw; border-radius:8cqw; background:#000b; color:#fff; font:700 max(9px,17cqw)/1.15 system-ui,sans-serif; white-space:nowrap; max-width:260cqw; overflow:hidden; text-overflow:ellipsis}
 .mtk.fora .mtk-disco{filter:grayscale(1) brightness(.55)}
 .mtk.fora::after{content:""; position:absolute; inset:12%; background:linear-gradient(45deg,transparent 44%,#e5484d 44%,#e5484d 56%,transparent 56%),linear-gradient(-45deg,transparent 44%,#e5484d 44%,#e5484d 56%,transparent 56%)}

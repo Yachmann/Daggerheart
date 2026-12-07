@@ -29,6 +29,7 @@ export function html(p, q) {
   const mod = modulo(p);
   if (mod) return mod.html(p, q);
   if (q.aba && ABAS.some(a => a[0] === q.aba)) ui.aba = q.aba;
+  if (ui.aba === "mapas") Mapas.query(q);
   if (!user() && sb) { /* funciona local; avisa */ }
   const corpo = { batalhas: abaBatalhas, biblioteca: abaBiblioteca, geradores: abaGeradores, locais: Locais.aba, mapas: Mapas.aba, notas: abaNotas, ia: abaIA }[ui.aba]();
   const st = !sb ? "" : !user() ? `<div class="note info" style="margin-bottom:14px">Sem conta, suas batalhas ficam só neste aparelho. <a href="#/conta">Entre</a> para guardá-las na nuvem e abrir no celular.</div>` : gmStatus.erro === "tabela" ? `<div class="err" style="margin-bottom:14px">As tabelas do mestre ainda não existem no banco: rode o arquivo <code>supabase-fichas.sql</code> (versão nova) no Supabase. Enquanto isso, tudo fica salvo neste aparelho.</div>` : "";
@@ -289,6 +290,7 @@ export async function on(a, el, ev) {
   if (a.startsWith("tk") && tokensOn(a, el)) return;
   if (a.startsWith("lc-")) { await Locais.on(a, el); return; }
   if (a.startsWith("mp-")) { await Mapas.on(a, el); return; }
+  if (ui.aba === "mapas" && /^u/.test(a) && Mapas.unidade(a, el)) return;
   switch (a) {
     case "aba": ui.aba = el.dataset.v; history.replaceState(null, "", "#/mestre?aba=" + ui.aba); if (ui.aba === "batalhas") lerAntigo().then(() => app.render(true)); app.render(true); return;
     case "nova": {
