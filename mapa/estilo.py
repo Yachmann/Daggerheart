@@ -11,6 +11,10 @@ MATERIAIS = {
     "musgo": dict(a=(40, 62, 36), b=(80, 110, 50), p=(28, 42, 26), pk=0.50, g=30),
     "cinzas": dict(a=(52, 50, 50), b=(90, 86, 84), p=(28, 26, 26), pk=0.40, g=24),
     "gelo": dict(a=(170, 204, 224), b=(226, 243, 252), p=(126, 172, 204), pk=0.40, g=16),
+    "palha": dict(a=(170, 136, 66), b=(214, 182, 100), p=(140, 108, 50), pk=0.45, g=44),
+    "sal": dict(a=(206, 204, 196), b=(242, 240, 234), p=(176, 170, 156), pk=0.35, g=18),
+    "barro": dict(a=(140, 84, 56), b=(182, 118, 80), p=(110, 64, 42), pk=0.35, g=28),
+    "carvao": dict(a=(26, 24, 26), b=(54, 50, 52), p=(14, 12, 14), pk=0.40, g=30),
 }
 # materiais com textura propria (nao usam a rampa acima)
 MATERIAIS_ESPECIAIS = ["pedra", "madeira", "marmore", "agua", "abismo", "lava"]
@@ -54,4 +58,4 @@ FORMAS = {
 }
 
 # pisos aceitos em sala (superficies que fazem sentido como piso interno)
-PISOS = ["pedra", "madeira", "marmore", "terra", "areia", "grama", "lama", "neve", "cascalho", "musgo", "cinzas", "gelo"]
+PISOS = ["pedra", "madeira", "marmore", "terra", "areia", "grama", "lama", "neve", "cascalho", "musgo", "cinzas", "gelo", "palha", "sal", "barro", "carvao"]

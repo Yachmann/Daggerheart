@@ -111,6 +111,10 @@ do $$ begin
   alter publication supabase_realtime add table public.personagens;
 exception when duplicate_object then null; end $$;
 alter table public.personagens replica identity full;
+-- mesas no tempo real: o "Reiniciar tokens" e as homebrews do mestre chegam na hora aos jogadores
+do $$ begin
+  alter publication supabase_realtime add table public.mesas;
+exception when duplicate_object then null; end $$;
 
 
 -- ---------- Dados do mestre (batalhas, adversários criados, notas) ----------

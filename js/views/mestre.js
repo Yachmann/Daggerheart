@@ -2,7 +2,8 @@
 import { esc, md, mdBlock, icon, uid, toast, confirmar, openSheet, closeSheet, debounce, norm, store } from "../util.js";
 import { list, loc, hfOn, nome, T, dmgPT } from "../data.js";
 import { GM, gmStatus, salvarGM, emPT, adversarios, ambientes, achaBatalha, novaBatalha, salvarBatalha, orcamento, resumoBatalha, TIPOS, TIPO_PT, TIPO_DESC, CATS, COMPLICACOES, gerarAdversario, gerarBatalha, estiloAdv, ESTILO_PT, sortear, catalogoMD, instrucoesIA, EXEMPLO_JSON, EXEMPLO_CENA, soBatalhas, gmPronto, SEM_MESA, mesasDoMestre, mesaAtiva, setMesaAtiva, mesaPadrao, mesaDe, naMesaAtiva } from "../gm.js";
-import { S, user, sb, fichasDaMesa } from "../store.js";
+import { S, user, sb, fichasDaMesa, editar } from "../store.js";
+import { tokens as tokensDe, hbCfg, gastarToken, devolverToken, reiniciarTokensMesa, mesasComTokens } from "../homebrew.js";
 import { app } from "../main.js";
 import * as Batalha from "./batalha.js";
 import * as Editor from "./editor.js";
@@ -51,22 +52,46 @@ function moverRegistro(id) {
   w.querySelector("#mvok").addEventListener("click", () => { r.mesa = w.querySelector("#mvm").value || null; salvarGM(); closeSheet(); app.render(true); toast("Movida"); });
 }
 
-// ---------- Tokens de ação [HOMEBREW] (controle da mesa inteira, fora de batalha) ----------
+// ---------- Tokens de ação [HOMEBREW] ----------
+// Duas fontes: (1) as mesas com a homebrew ligada, ligadas às fichas reais (o que o jogador gasta no celular
+// aparece aqui, e "Reiniciar" devolve os tokens no celular de todos); (2) uma lista manual para quem joga sem ficha no site.
 const TK = () => (GM.tokens = Object.assign({ on: false, max: 3, aberto: true, jog: [] }, GM.tokens || {}));
+const bolinhas = (max, resta) => { let b = ""; for (let k = 0; k < max; k++) b += `<span class="tok mini${k < resta ? " on" : ""}"></span>`; return `<span class="tokens" style="display:inline-flex;gap:4px;margin-left:8px">${b}</span>`; };
 function painelTokens() {
-  const t = TK();
-  const jog = t.jog.map(j => {
-    let b = ""; for (let k = 0; k < t.max; k++) b += `<span class="tok mini${k < t.max - j.gasto ? " on" : ""}"></span>`;
-    return `<div class="inv-row"><div class="grow"><b>${esc(j.nome)}</b> <span class="tokens" style="display:inline-flex;gap:4px;margin-left:8px">${b}</span></div>
-      <button class="btn sm hope" data-act="tkgasta" data-id="${j.id}" ${j.gasto >= t.max ? "disabled" : ""}>Gastar</button><button class="btn sm ghost" data-act="tkvolta" data-id="${j.id}" ${j.gasto ? "" : "disabled"}>Desfazer</button><button class="btn sm ghost danger" data-act="tkdel" data-id="${j.id}" aria-label="Remover">×</button></div>`;
-  }).join("");
-  return `<details class="track fold" style="margin-top:14px" data-tk ${t.aberto ? "open" : ""}><summary><h3>Tokens de ação <span class="tag">HB</span>${t.on ? ` <span class="muted small">${t.jog.filter(j => j.gasto < t.max).length}/${t.jog.length} com tokens</span>` : ""}</h3></summary>
-    <label class="switch"><input type="checkbox" data-ch="tkon" ${t.on ? "checked" : ""}><span class="t"><b>Usar tokens de ação</b><span>Cada jogador gasta 1 token por ação, em qualquer cena. Os tokens só voltam quando você aperta Reiniciar tokens.</span></span></label>
-    ${t.on ? `${jog || `<p class="muted small">Adicione os jogadores da mesa.</p>`}
+  const t = TK(), uidAtual = user() && user().id;
+  const ativa = mesaAtiva();
+  const mesas = mesasComTokens(uidAtual).filter(m => !ativa || ativa === SEM_MESA || m.id === ativa);
+  const blocoMesa = m => {
+    const fs = fichasDaMesa(m.id).filter(x => !x.removida);
+    const linhas = fs.map(f => {
+      const k = tokensDe(f); if (!k) return "";
+      return `<div class="inv-row"><div class="grow"><b>${esc(f.nome)}</b>${bolinhas(k.max, k.resta)}</div>
+        <button class="btn sm hope" data-act="tkfgasta" data-id="${f.id}" ${k.resta ? "" : "disabled"}>Gastar</button><button class="btn sm ghost" data-act="tkfvolta" data-id="${f.id}" ${k.gasto ? "" : "disabled"}>Desfazer</button></div>`;
+    }).join("");
+    const com = fs.filter(f => { const k = tokensDe(f); return k && k.resta; }).length;
+    return `<div style="margin-top:8px"><div class="row" style="align-items:center"><b class="grow">${esc(m.nome)} <span class="muted small">${com}/${fs.length} com tokens</span></b><button class="btn sm" data-act="tkmesa" data-id="${m.id}">Reiniciar tokens</button></div>
+      ${linhas || `<p class="muted small">Nenhuma ficha vinculada a esta mesa.</p>`}</div>`;
+  };
+  const jog = t.jog.map(j => `<div class="inv-row"><div class="grow"><b>${esc(j.nome)}</b>${bolinhas(t.max, t.max - j.gasto)}</div>
+      <button class="btn sm hope" data-act="tkgasta" data-id="${j.id}" ${j.gasto >= t.max ? "disabled" : ""}>Gastar</button><button class="btn sm ghost" data-act="tkvolta" data-id="${j.id}" ${j.gasto ? "" : "disabled"}>Desfazer</button><button class="btn sm ghost danger" data-act="tkdel" data-id="${j.id}" aria-label="Remover">×</button></div>`).join("");
+  const resumo = mesas.length ? mesas.map(m => { const fs = fichasDaMesa(m.id); return `${fs.filter(f => { const k = tokensDe(f); return k && k.resta; }).length}/${fs.length}`; }).join(" · ") + " com tokens" : "";
+  return `<details class="track fold" style="margin-top:14px" data-tk ${t.aberto ? "open" : ""}><summary><h3>Tokens de ação <span class="tag">HB</span> <span class="muted small">${resumo}</span></h3></summary>
+    ${mesas.length ? mesas.map(blocoMesa).join("") : `<p class="muted small">Nenhuma mesa sua usa tokens. Ligue em <b>Mesas → (sua mesa) → Homebrews da mesa → Tokens de ação</b>: aí cada jogador gasta no próprio celular e o seu “Reiniciar” devolve os tokens de todos.</p>`}
+    <div class="divider"></div>
+    <label class="switch"><input type="checkbox" data-ch="tkon" ${t.on ? "checked" : ""}><span class="t"><b>Lista manual (jogadores sem ficha no site)</b><span>Para quem joga só no papel. Fica só com você; não aparece no celular de ninguém.</span></span></label>
+    ${t.on ? `${jog || `<p class="muted small">Adicione os jogadores.</p>`}
     <div class="row" style="margin-top:10px"><label class="f">Novo jogador<input type="text" id="tkn" placeholder="Nome"></label><label class="f" style="max-width:120px">Tokens<input type="number" min="1" max="9" value="${t.max}" data-ch="tkmax"></label></div>
-    <div class="acts"><button class="btn" data-act="tkadd">Adicionar</button><button class="btn ghost" data-act="tkreset">Reiniciar tokens</button></div>` : ""}</details>`;
+    <div class="acts"><button class="btn" data-act="tkadd">Adicionar</button><button class="btn ghost" data-act="tkreset">Reiniciar lista manual</button></div>` : ""}</details>`;
 }
 function tokensOn(a, el) {
+  if (a === "tkmesa") { const m = S.mesas.find(x => x.id === el.dataset.id); if (m) reiniciarTokensMesa(m).then(() => { toast("Tokens reiniciados para todos"); app.render(true); }, e => toast(e.message, "err")); return true; }
+  if (a === "tkfgasta" || a === "tkfvolta") {
+    const f = S.fichas[el.dataset.id], k = f && tokensDe(f); if (!k) return true;
+    const c = hbCfg(f);
+    if (a === "tkfgasta" && k.resta) editar(f.id, pc => gastarToken(pc, c), { imediato: true });
+    if (a === "tkfvolta" && k.gasto) editar(f.id, pc => devolverToken(pc, c), { imediato: true });
+    app.render(true); return true;
+  }
   const t = TK(), j = t.jog.find(x => x.id === el.dataset.id);
   if (a === "tkadd") { const n = (document.getElementById("tkn").value || "").trim(); if (!n) return true; t.jog.push({ id: uid(), nome: n, gasto: 0 }); }
   else if (a === "tkgasta" && j && j.gasto < t.max) j.gasto++;

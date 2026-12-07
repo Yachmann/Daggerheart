@@ -206,6 +206,17 @@ def construir(m, R):
         if t == "trilho":
             trilhos.append(pts)
             continue
+        if t == "palicada":   # muralha de troncos apontados: vira uma fileira cerrada de estacas
+            larg = lin.get("largura", 0.5)
+            r = larg / 2
+            for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+                L = math.hypot(bx - ax, by - ay)
+                n = max(1, int(L / (r * 1.75)))
+                for i in range(n + (1 if (bx, by) == tuple(pts[-1]) else 0)):
+                    f = i / n
+                    extras.append(("estaca", {"x": ax + (bx - ax) * f + rnd.uniform(-.03, .03), "y": ay + (by - ay) * f + rnd.uniform(-.03, .03), "r": r * rnd.uniform(.9, 1.08)}))
+            bloq |= mask_linha(m, pts, larg + 0.4)
+            continue
         larg = lin.get("largura", {"estrada": 3, "trilha": 1.2, "rio": 3, "riacho": 1.5, "calcada": 2}[t])
         mask = mask_linha(m, pts, larg)
         if t == "calcada":

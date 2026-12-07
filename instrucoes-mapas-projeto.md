@@ -14,11 +14,16 @@ Sempre que uma cena de combate (ou qualquer cena com local físico importante) a
 - Luz e clima contam a história: noite, névoa, tochas, escuridão em masmorra. Use "luz", não adjetivos.
 - Para bosques, colunatas, fileiras de barricadas e afins, use os geradores `fileira` e `espalhar` (ver catálogo) em vez de listar item por item; consulte as "Receitas por cena" do catálogo.
 - "seed": escolha um número qualquer; o mesmo seed gera o mesmo mapa.
+- **Recheio automático**: dê a toda sala um `"ambiente"` (taverna, armazem, biblioteca, cripta, forja, templo…, lista no catálogo). Assim você só posiciona o que importa para a cena (balcão, altar, a mesa do vilão) e o gerador enche paredes e cantos com mobília de enfeite, sem cobrir seus objetos nem a frente das portas. Use `"recheio": "cheio"` para depósitos e salas entulhadas e `"leve"` para salas de luta.
+- Em área aberta, ponha `"detalhes": "normal"` no topo do JSON (tufos, pedrinhas e folhas do bioma); `"leve"` em mapas pequenos.
+- O catálogo tem 134 objetos em 10 categorias (inclui navio, guindaste, plataforma/píer, forno, sino, roda d'água, fogo, fumaça, brasas, cadáveres, forca, portal, runas, catapulta…). Antes de recorrer a `forma`, procure no catálogo; `forma` é último recurso.
+- Incêndio: `fogo` (com `r`) + `fumaca` por cima + `brasas` no chão; a luz do fogo já entra sozinha.
 
 ### Entrega
 1. Uma frase de leitura em voz alta para o mestre descrever o lugar e, em 3 a 5 linhas, onde está cada elemento tático (para eu conferir o mapa contra a cena).
 2. O JSON em UM bloco de código (três crases com a palavra json), um mapa por bloco. Nome no padrão "Sessão N · Nome da sessão · Local" (ou o mesmo nome da batalha, sem "· Fase N"). Aspas retas, sem comentários nem vírgula sobrando.
-3. Se eu colar de volta uma mensagem de erro do gerador, corrija somente o que ele apontou e reenvie o bloco inteiro.
+3. Se faltou algo no catálogo, escreva no fim, numa linha: "Faltou no catálogo: X (usei Y no lugar)".
+4. Se eu colar de volta uma mensagem de erro do gerador, corrija somente o que ele apontou e reenvie o bloco inteiro.
 
 Exemplo mínimo (uma clareira com fogueira):
 ```json
@@ -26,7 +31,7 @@ Exemplo mínimo (uma clareira com fogueira):
   "formato": "daggerheart-mapa", "versao": 1,
   "nome": "Sessão 3 · A Noite do Corvo · Clareira",
   "descricao": "Clareira cercada de pinheiros, com fogueira e uma carroça tombada.",
-  "grade": [26, 18], "bioma": "floresta", "seed": 42,
+  "grade": [26, 18], "bioma": "floresta", "seed": 42, "detalhes": "normal",
   "luz": { "clima": "noite" },
   "regioes": [{ "material": "terra", "forma": "elipse", "cx": 13, "cy": 9, "rx": 7, "ry": 5 }],
   "objetos": [

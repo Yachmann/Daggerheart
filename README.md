@@ -32,7 +32,12 @@ Em **Fichas → Criar por JSON** (`#/personagem-json`) você cola a resposta do 
 
 ## Tokens de ação
 
-Os tokens (homebrew) **não voltam sozinhos** quando todos zeram: só quando o mestre aperta **Reiniciar tokens** (Mesas, ou Mestre → Tokens de ação) ou o jogador toca no **↺** da própria ficha.
+Os tokens (homebrew) **não voltam sozinhos** quando todos zeram: só quando o mestre aperta **Reiniciar tokens** ou o jogador toca no **↺** da própria ficha.
+
+- Ligue em **Mesas → sua mesa → Homebrews da mesa → Tokens de ação**. Cada jogador gasta no próprio celular (bolinhas no canto da ficha).
+- O mestre acompanha e reinicia em três lugares: a página da mesa, **Mestre → Tokens de ação** (lista as fichas reais de cada mesa com tokens, com Gastar/Desfazer por jogador) e o painel do grupo dentro da batalha.
+- O reinício chega na hora a todos os celulares pelo tempo real do Supabase. **Rode o `supabase-fichas.sql` de novo** para publicar a tabela `mesas` no tempo real; sem isso, o site relê as mesas a cada 20 s (e ao voltar para a aba).
+- A **lista manual** em Mestre → Tokens de ação é só para quem joga sem ficha no site; ela fica no aparelho do mestre e não aparece para ninguém.
 
 ## Batalha: faixa fixa e lembretes
 
@@ -112,11 +117,15 @@ A IA descreve o mapa em JSON e o gerador Python desenha, sempre no mesmo traço.
 copie a resposta da IA  ->  gerar-mapa.cmd (duplo clique)  ->  aba Mestre > Mapas
 ```
 
+**Sem computador (celular):** cole a resposta da IA num arquivo novo em `mapas/specs/` pelo site/app do GitHub (*Add file → Create new file*, commit na `main`). O workflow `.github/workflows/gerar-mapas.yml` desenha, publica em `mapas/` e anexa a versão HD à execução (*Artifacts*). Erro de JSON deixa a execução vermelha com a lista de problemas no resumo. Passo a passo em `mapas/specs/README.md`. Só funciona depois que o workflow estiver na `main`.
+- O validador também dá avisos de coerência: nome fala em incêndio/cais/cemitério sem os objetos correspondentes, e salas grandes quase vazias sem `ambiente`.
+
 - `python -m mapa gerar arquivo.json` (ou `--area-transferencia`, ou `-` para stdin). `--preview` desenha em baixa resolução em segundos.
 - `python -m mapa validar arquivo.json` confere sem desenhar; os erros vêm em português, todos de uma vez.
 - `python -m mapa catalogo --salvar` regrava `catalogo-mapas.md` (anexe ao Projeto da IA). O catálogo vem de `mapa/catalogo.py`.
 - Saídas: `mapas/` (JPG leve + `index.json`, vai para o site) e `mapas-hd/` (PNG de impressão, com e sem grade, no DPI do tamanho real; fora do git).
-- `python -m mapa galeria` gera `galeria/objetos.png` (todos os itens e variantes, com nome) e `galeria/terreno.png` (materiais, linhas, portas, janelas, salas): é o jeito mais rápido de escolher itens olhando. Também serve de autoteste do catálogo.
-- Catálogo: 64 objetos (interior, ofício, masmorra, rito, natureza, caverna, táticos), 15 materiais, 9 biomas, 9 tipos de linha, salas redondas, janelas, portas dupla/grade/quebrada e os geradores `fileira` e `espalhar` (bosques, colunatas, barricadas sem escrever item por item). O gerador avisa sala sem porta, porta/janela fora da parede, objeto duplicado e `espalhar` que não coube.
+- `python -m mapa galeria` gera uma folha por categoria em `galeria/objetos-NN-<categoria>.png` (todos os itens e variantes, com nome) e `galeria/terreno.png` (materiais, linhas, portas, janelas, salas): é o jeito mais rápido de escolher itens olhando. Também serve de autoteste do catálogo.
+- Catálogo: 134 objetos em 10 categorias (mobília e casa, ofício e oficina, luz e fogo, masmorra/cripta/rito, natureza, caverna e mina, vila/campo/estrada, porto e água, guerra e táticos, livres), 13 materiais, 9 biomas, 10 tipos de linha (inclui `palicada`), salas redondas, janelas, portas dupla/grade/quebrada e os geradores `fileira` e `espalhar`. O gerador avisa sala sem porta, porta/janela fora da parede, objeto duplicado e `espalhar` que não coube.
+- **Recheio automático**: sala com `"ambiente"` (taverna, armazem, biblioteca, cripta, forja…) ganha mobília de enfeite nas paredes e cantos, sem cobrir os objetos da IA nem a frente das portas (`"recheio"`: leve/normal/cheio). `"detalhes"` no topo espalha tufos, pedras e folhas no chão aberto. Lógica em `mapa/recheio.py`; mapas antigos sem esses campos saem iguais.
 - Exemplos em `mapa/exemplos/` (`acampamento-na-clareira.json` mostra os geradores). Dependências: `pip install numpy pillow scipy`.
-- Para ensinar um objeto novo: desenhe a função em `mapa/sprites_casa.py` (interior/masmorra) ou `mapa/sprites_fora.py` (natureza/táticos), exporte em `DESENHOS`/`TAMANHOS`/`LUZES`, registre em `mapa/catalogo.py` (a camada vem de lá) e rode `catalogo --salvar` e `galeria`.
+- Para ensinar um objeto novo: desenhe a função em `mapa/sprites_casa.py`/`sprites_lar.py` (interior, ofício, porto) ou `mapa/sprites_fora.py`/`sprites_ermo.py` (natureza, rito, táticos, efeitos), exporte em `DESENHOS`/`TAMANHOS`/`LUZES`, registre em `mapa/catalogo.py` (a camada vem de lá) e rode `catalogo --salvar` e `galeria`.

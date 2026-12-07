@@ -306,6 +306,37 @@ def _avisos_composicao(s, avisos):
             else:
                 vistos[chave] = i
 
+    # coerencia entre a historia e o desenho
+    import unicodedata
+    texto = unicodedata.normalize("NFKD", f"{s.get('nome', '')} {s.get('descricao', '')}").encode("ascii", "ignore").decode().lower()
+    objs = [o for o in s.get("objetos", []) if isinstance(o, dict)]
+    tipos = {o.get("tipo") for o in objs} | {o.get("item") for o in objs if o.get("tipo") in C.GERADORES}
+    regras = [
+        (("chama", "incendio", "em fogo", "queimando", "ardendo"), {"fogo", "brasas"}, "o nome/descricao fala em fogo mas nao ha `fogo` nem `brasas`"),
+        (("cais", "porto", "doca", "pier"), {"plataforma", "navio", "barco", "cabeco"}, "o nome/descricao fala em cais/porto mas nao ha `plataforma`, `navio`, `barco` nem `cabeco`"),
+        (("cemiterio",), {"lapide", "tumulo", "cova"}, "o nome/descricao fala em cemiterio mas nao ha `lapide`, `tumulo` nem `cova`"),
+        (("mina",), {"carrinho_mina", "escora", "minerio"}, None),
+    ]
+    for palavras, precisa, msg in regras:
+        if msg and any(w in texto for w in palavras) and not (tipos & precisa):
+            avisos.append(msg)
+    vazias = []
+    gw, gh = (s.get("grade") or [0, 0])[:2] if isinstance(s.get("grade"), list) else (0, 0)
+    for r in salas:
+        if r.get("ambiente"):
+            continue
+        w, h = abs(r["x1"] - r["x0"]), abs(r["y1"] - r["y0"])
+        if w * h < 20 or (gw and gh and w * h > 0.5 * gw * gh):
+            continue
+        x0, x1, y0, y1 = min(r["x0"], r["x1"]), max(r["x0"], r["x1"]), min(r["y0"], r["y1"]), max(r["y0"], r["y1"])
+        dentro = sum(1 for o in objs if "x" in o and "y" in o and x0 < o["x"] < x1 and y0 < o["y"] < y1)
+        nome = f"({r['x0']},{r['y0']})-({r['x1']},{r['y1']})"
+        if dentro < max(2, w * h / 20) and nome not in vazias:
+            vazias.append(nome)
+    if vazias:
+        avisos.append(f"{len(vazias)} sala(s) quase vazia(s) {', '.join(vazias[:4])}{'...' if len(vazias) > 4 else ''}: "
+                      "ponha \"ambiente\" para o gerador mobiliar as paredes")
+
 
 def _valida_luz(luz, c, erros):
     if not isinstance(luz, dict):
