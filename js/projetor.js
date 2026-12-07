@@ -3,8 +3,10 @@
 // ESCALA REAL: depois de calibrado (botão "Calibrar"), 1 quadrado do mapa = 2,5 cm na mesa, em qualquer mapa, para os tokens
 // físicos caberem. Mapa maior que a tela vira uma câmera: arraste com o mouse, use as setas ou mova pela aba Mapas.
 // "Mapa inteiro" encaixa tudo na tela (fora de escala), para mostrar o panorama.
+// Tokens digitais, áreas e régua vêm da aba Mapas; aqui também dá para arrastar um token com o mouse (mostra a distância andada).
 // Os controles somem após 3 s sem mexer o mouse. Atalhos: F tela cheia · G grade · setas movem · PgUp/PgDn fase · I inteiro · C calibrar.
-import { ler, gravar, ouvir, desenharNevoa, marcadoresHtml, tela, gravarTela, camera, CM_TOKEN, TELA } from "./mapa-estado.js";
+import { ler, gravar, ouvir, desenharNevoa, marcadoresHtml, tela, gravarTela, camera, CM_TOKEN, TELA, reveladoEm } from "./mapa-estado.js";
+import { camadasSvg, tokensHtml, tokenEm, encaixa } from "./mapa-camadas.js";
 
 const $ = s => document.querySelector(s);
 const q = new URLSearchParams(location.search);
@@ -56,6 +58,8 @@ function aplicar() {
   $("#gr").style.backgroundSize = `calc(100% / ${c}) calc(100% / ${l})`;
   desenharNevoa($("#nv"), e, c, l, 1);
   $("#mk").innerHTML = marcadoresHtml(e, c, l);
+  $("#cm").innerHTML = camadasSvg(e, c, l);
+  $("#tk").innerHTML = tokensHtml(e, c, l, { revelado: reveladoEm(e, c, l) });
   document.title = m.nome + " · Projetor";
   barra();
 }
@@ -106,23 +110,37 @@ function passo(d) {
   if (j !== i) mudar(e => { e.fase = m.fases[j].id; });
 }
 
-// Arrastar o mapa com o mouse (só em escala real)
-let arrasto = null;
+// Arrastar com o mouse: em cima de um token move o token; fora dele move a câmera (só em escala real)
+let arrasto = null, tkArr = null;
+const noMapa = ev => { const r = $("#pal").getBoundingClientRect(); return [((ev.clientX - r.left) / r.width) * m.grade[0], ((ev.clientY - r.top) / r.height) * m.grade[1]]; };
 addEventListener("pointerdown", ev => {
   acordar();
-  if (!m || calib != null || ev.button > 0 || ev.target.closest("#bar") || !emEscala()) return;
-  arrasto = { x: ev.clientX, y: ev.clientY };
+  if (!m || calib != null || ev.button > 0 || ev.target.closest("#bar")) return;
+  const [x, y] = noMapa(ev), t = tokenEm(ler(m.id), x, y, { mestre: false });
+  if (t) { tkArr = { i: t.i, x0: t.x, y0: t.y }; return; }
+  if (emEscala()) arrasto = { x: ev.clientX, y: ev.clientY };
 });
 addEventListener("pointermove", ev => {
   acordar();
+  if (tkArr) {
+    const [x, y] = noMapa(ev);
+    mudar(e => { const t = e.tok.find(k => k.i === tkArr.i); if (!t) return; t.x = x; t.y = y; e.med = { x0: tkArr.x0, y0: tkArr.y0, x1: x, y1: y, s0: 1, s1: 1 }; });
+    return;
+  }
   if (!arrasto) return;
   const k = camera(ler(m.id), m, tela()), dx = (arrasto.x - ev.clientX) / k.q, dy = (arrasto.y - ev.clientY) / k.q;
   if (Math.abs(dx) + Math.abs(dy) < 0.05) return;
   arrasto = { x: ev.clientX, y: ev.clientY };
   mover(dx, dy);
 });
-addEventListener("pointerup", () => { arrasto = null; });
-addEventListener("pointercancel", () => { arrasto = null; });
+const soltar = () => {
+  arrasto = null;
+  if (!tkArr) return;
+  const i = tkArr.i; tkArr = null;
+  mudar(e => { const t = e.tok.find(k => k.i === i); if (t) { t.x = encaixa(t.x, t.s); t.y = encaixa(t.y, t.s); } e.med = null; });
+};
+addEventListener("pointerup", soltar);
+addEventListener("pointercancel", soltar);
 
 addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;

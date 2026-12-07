@@ -1,10 +1,16 @@
 // Aba "Mapas": galeria dos battlemaps gerados (python -m mapa) e conferência do JSON que a IA entrega.
-import { esc, icon, toast } from "../util.js";
+import { esc, icon, toast, uid } from "../util.js";
 import { app } from "../main.js";
-import { TIPOS, VARIANTES, imgMarc, ler, gravar, ouvir, celulas, guardarCelulas, desenharNevoa, marcadoresHtml, tela, camera, TELA } from "../mapa-estado.js";
+import { TIPOS, VARIANTES, imgMarc, ler, gravar, ouvir, celulas, guardarCelulas, desenharNevoa, marcadoresHtml, tela, camera, TELA, reveladoEm } from "../mapa-estado.js";
+import { camadasSvg, tokensHtml, tokenEm, encaixa, areaEm, distancia, faixa, CONDS, CORES, ALCANCES } from "../mapa-camadas.js";
+import { soBatalhas, achaBatalha, salvarGM, naMesaAtiva } from "../gm.js";
+import { S, fichasDaMesa } from "../store.js";
+import { FIGURAS, valido as mkValido } from "../marcadores.js";
 
-// ferr: "ver" | "rev" (pincel que revela) | "esc" (pincel que esconde) | "marc" (põe marcador) | "apagar" (tira marcador) | "cam" (move a câmera do projetor)
-const ui = { idx: null, erro: "", sel: null, fase: null, grade: false, zoom: 1, texto: "", conf: null, ferr: "ver", tipo: "fogo", tam: 1, pincel: 0, salas: {} };
+// ferr: "ver" | "rev" (pincel que revela) | "esc" (pincel que esconde) | "marc" (põe marcador) | "apagar" (tira marcador ou área)
+//       | "cam" (move a câmera do projetor) | "tok" (seleciona e arrasta tokens) | "medir" (régua) | "area" (marca área)
+const ui = { idx: null, erro: "", sel: null, fase: null, grade: false, zoom: 1, texto: "", conf: null, ferr: "ver", tipo: "fogo", tam: 1, pincel: 0, salas: {},
+  tokSel: null, areaF: "circ", areaQ: 0, areaCor: 0 };
 let carregando = false;
 
 function carregar() {
@@ -66,7 +72,7 @@ function visor(m) {
     ${[[1, "Ajustar"], [1.6, "160%"], [2.4, "240%"]].map(([z, n]) => `<button class="chip${ui.zoom === z ? " on" : ""}" data-act="mp-zoom" data-v="${z}">${n}</button>`).join("")}
   </div>
   ${painel(m)}
-  <div class="mapa-vista"><div class="mapa-img" id="mp-palco" data-ferr="${ui.ferr}" style="width:${ui.zoom * 100}%"><img src="${esc(f.imagem)}" alt="${esc(m.nome)}"><div class="marcs"></div><canvas class="nv"></canvas>${ui.grade ? `<div class="mapa-gr" style="background-size:calc(100% / ${cols}) calc(100% / ${rows})"></div>` : ""}<div class="sala-dica" hidden></div><div class="cam-dica" hidden></div></div></div>
+  <div class="mapa-vista"><div class="mapa-img" id="mp-palco" data-ferr="${ui.ferr}" style="width:${ui.zoom * 100}%"><img src="${esc(f.imagem)}" alt="${esc(m.nome)}"><div class="marcs"></div><div class="cm-wrap"></div><canvas class="nv"></canvas>${ui.grade ? `<div class="mapa-gr" style="background-size:calc(100% / ${cols}) calc(100% / ${rows})"></div>` : ""}<div class="mtks"></div><div class="sala-dica" hidden></div><div class="cam-dica" hidden></div></div></div>${painelToken(m)}
   <div class="acts"><a class="btn hope" href="projetor.html?mapa=${encodeURIComponent(m.id)}&fase=${encodeURIComponent(f.id)}${ui.grade ? "&grade=1" : ""}" target="dh-projetor" title="Abre só o mapa, sem o site, para arrastar ao projetor. Na nova janela: F = tela cheia.">Projetar em tela cheia</a><a class="btn" href="${esc(f.imagem)}" download="${esc(m.id)}-${esc(f.id)}.jpg">${icon("copy")} Baixar imagem</a><button class="btn ghost" data-act="mp-json" data-id="${esc(m.id)}">Copiar JSON do mapa</button></div>
   <p class="muted small" style="margin-top:8px">Para imprimir no tamanho real, use os PNG de alta resolução em <code>mapas-hd/${esc(m.id)}/</code> (já com o DPI certo, com e sem grade).</p>`;
 }
@@ -93,16 +99,111 @@ function painel(m) {
   }
   return `<details class="card" open style="margin:0 0 10px;padding:10px 12px"><summary style="cursor:pointer;font-weight:700">Mesa ao vivo <span class="muted small" style="font-weight:400">— o que você faz aqui aparece na janela do projetor</span></summary>
     <div style="margin-top:8px">${proj}</div>
+    <div style="margin-top:10px">${secaoTokens(m, e)}</div>
     <div style="margin-top:10px"><div class="muted small" style="margin-bottom:4px">Névoa de guerra (esconde partes do mapa dos jogadores; você continua vendo, escurecido)</div>
     <div class="scroll-x"><button class="chip${nv ? " on" : ""}" aria-pressed="${nv}" data-act="mp-nv">Névoa ${nv ? "ligada" : "desligada"}</button>
       ${nv ? `<button class="chip" data-act="mp-tudo" data-v="1">Revelar tudo</button><button class="chip" data-act="mp-tudo" data-v="0">Esconder tudo</button>` : ""}</div>
     ${nv && salas.length ? `<div class="scroll-x" style="margin-top:6px"><span class="muted small" style="align-self:center">Salas:</span>${salas.map((s, i) => `<button class="chip" data-act="mp-sala" data-sala="${i}" data-i="${i}">${esc(s.rot)}</button>`).join("")}</div>` : ""}
     <div class="muted small" style="margin:8px 0 4px">Ferramenta</div>
-    <div class="scroll-x">${fb("ver", "Só ver", "Rolar o mapa sem alterar nada")}${fb("rev", "Revelar", "Pinte em cima do mapa para mostrar")}${fb("esc", "Esconder", "Pinte em cima do mapa para esconder")}${fb("apagar", "Apagar marcador", "Clique num marcador para tirar")}</div>
+    <div class="scroll-x">${fb("ver", "Só ver", "Rolar o mapa sem alterar nada")}${fb("tok", "Tokens", "Toque num token para escolher; arraste para mover (mostra a distância andada)")}${fb("medir", "Medir distância", "Arraste de um ponto ou token até outro: mostra quadrados e o alcance (aparece no projetor)")}${fb("area", "Marcar área", "Círculo ou retângulo na mesa: explosão, nuvem, zona perigosa")}${fb("rev", "Revelar", "Pinte em cima do mapa para mostrar")}${fb("esc", "Esconder", "Pinte em cima do mapa para esconder")}${fb("apagar", "Apagar marcador", "Clique num marcador para tirar")}</div>
+    ${ui.ferr === "area" ? `<div class="scroll-x" style="margin-top:6px"><button class="chip${ui.areaF === "circ" ? " on" : ""}" data-act="mp-af" data-v="circ">Círculo</button><button class="chip${ui.areaF === "ret" ? " on" : ""}" data-act="mp-af" data-v="ret">Retângulo</button>
+      ${ui.areaF === "circ" ? [[0, "Raio livre (arraste)"], [1, "Corpo a Corpo"], [3, "Muito Perto"], [6, "Perto"]].map(([q, n]) => `<button class="chip${ui.areaQ === q ? " on" : ""}" data-act="mp-aq" data-v="${q}">${n}</button>`).join("") : ""}</div>
+      <div class="scroll-x" style="margin-top:6px"><span class="muted small" style="align-self:center">Cor:</span>${CORES.slice(0, 6).map((c, i) => `<button class="chip${ui.areaCor === i ? " on" : ""}" data-act="mp-acor" data-v="${i}" aria-label="cor ${i + 1}"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${c}"></span></button>`).join("")}</div>` : ""}
     ${ui.ferr === "rev" || ui.ferr === "esc" ? `<div class="scroll-x" style="margin-top:6px"><span class="muted small" style="align-self:center">Pincel:</span>${[[0, "1×1"], [1, "3×3"], [2, "5×5"]].map(([r, n]) => `<button class="chip${ui.pincel === r ? " on" : ""}" data-act="mp-pincel" data-v="${r}">${n}</button>`).join("")}</div>` : ""}
     <div class="muted small" style="margin:8px 0 4px">Marcadores (escolha e toque no mapa)</div>
     <div class="scroll-x">${TIPOS.map(x => `<button class="chip${ui.ferr === "marc" && ui.tipo === x.t ? " on" : ""}" data-act="mp-tipo" data-v="${x.t}"><img class="mi" src="${imgMarc(x.t)}" alt="" width="22" height="22"> ${x.n}</button>`).join("")}</div>
     <div class="scroll-x" style="margin-top:6px"><span class="muted small" style="align-self:center">Tamanho:</span>${[1, 2, 3].map(t => `<button class="chip${ui.tam === t ? " on" : ""}" data-act="mp-tam" data-v="${t}">${t}×${t}</button>`).join("")}<button class="chip" data-act="mp-limpar">Limpar marcadores (${e.marc.length})</button></div></div></details>`;
+}
+
+// ---------- tokens digitais ----------
+const HEX = /^#[0-9a-f]{6}$/i;
+const iniciais = n => String(n || "?").trim().split(/\s+/).slice(0, 2).map(p => p[0]).join("").toUpperCase();
+const batalhasRecentes = () => soBatalhas().filter(naMesaAtiva).sort((a, b) => (b.criadaEm || 0) - (a.criadaEm || 0)).slice(0, 8);
+
+function secaoTokens(m, e) {
+  const bs = batalhasRecentes();
+  return `<div class="muted small" style="margin-bottom:4px">Tokens digitais (jogadores e adversários): ficam presos ao mapa quando a câmera anda</div>
+    <div class="scroll-x">${bs.length ? `<span class="muted small" style="align-self:center">Trazer da batalha:</span>${bs.map(b => `<button class="chip" data-act="mp-tk-bat" data-id="${esc(b.id)}" title="Jogadores da mesa vinculada e adversários da batalha">${esc(b.nome || "Batalha")}</button>`).join("")}` : `<span class="muted small" style="align-self:center">Nenhuma batalha nesta mesa.</span>`}</div>
+    <div class="scroll-x" style="margin-top:6px"><button class="chip" data-act="mp-tk-novo" data-v="pc">+ Jogador</button><button class="chip" data-act="mp-tk-novo" data-v="adv">+ Adversário</button>
+      ${e.tok.length ? `<button class="chip" data-act="mp-tk-limpar">Tirar todos os tokens (${e.tok.length})</button>` : ""}
+      ${e.area.length ? `<button class="chip" data-act="mp-area-limpar">Apagar áreas (${e.area.length})</button>` : ""}
+      ${e.med ? `<button class="chip" data-act="mp-med-limpar">Apagar régua</button>` : ""}</div>`;
+}
+
+function painelToken(m) {
+  const e = ler(m.id), t = ui.tokSel && e.tok.find(k => k.i === ui.tokSel);
+  if (!t) return "";
+  const u = vinculo(t), conds = t.cond || [];
+  const ch = (act, on, txt, extra = "") => `<button class="chip${on ? " on" : ""}" data-act="${act}"${extra}>${txt}</button>`;
+  const outros = e.tok.filter(k => k.i !== t.i && !k.oc).map(k => ({ k, q: distancia(t, k) })).sort((a, b) => a.q - b.q).slice(0, 6);
+  return `<div class="card" style="margin:10px 0;padding:10px 12px;border-color:${esc(t.cor || "#5fd3ff")}">
+    <div class="acts" style="margin:0 0 6px;justify-content:space-between;align-items:center"><b>${esc(t.n || "Token")}</b><span class="muted small">${t.k === "pc" ? "Jogador" : "Adversário"}${u ? " · ligado à " + (t.k === "pc" ? "ficha" : "batalha") : ""}</span></div>
+    <div class="scroll-x"><span class="muted small" style="align-self:center">Condições:</span>${CONDS.map(c => ch("mp-tk-cond", conds.includes(c.n), `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${c.c};margin-right:4px"></span>${esc(c.n)}`, ` data-v="${esc(c.n)}"`)).join("")}
+      ${conds.filter(c => !CONDS.some(k => k.n === c)).map(c => ch("mp-tk-cond", true, esc(c), ` data-v="${esc(c)}"`)).join("")}<button class="chip" data-act="mp-tk-cond-outra">+ outra</button></div>
+    ${(t.condF || []).length ? `<div class="muted small" style="margin-top:4px">Da ficha do jogador: ${t.condF.map(esc).join(", ")}</div>` : ""}
+    <div class="scroll-x" style="margin-top:6px">${ch("mp-tk-foco", t.foco, "Holofote", ' title="Destaca quem está agindo agora"')}${ch("mp-tk-alc", e.alc === t.i, "Mostrar alcances", ' title="Anéis de Corpo a Corpo, Muito Perto, Perto e Longe"')}
+      ${t.k === "adv" ? ch("mp-tk-fora", t.fora, "Derrotado", u ? ' title="Vem dos PV da batalha; marcar aqui só vale até a batalha mudar"' : "") : ""}${ch("mp-tk-oc", t.oc, "Escondido dos jogadores")}
+      <button class="chip" data-act="mp-tk-cam">Câmera aqui</button><button class="chip" data-act="mp-tk-tirar">Tirar do mapa</button></div>
+    <div class="scroll-x" style="margin-top:6px"><span class="muted small" style="align-self:center">Tamanho:</span>${[1, 2, 3].map(n => ch("mp-tk-tam", (t.s || 1) === n, `${n}×${n}`, ` data-v="${n}"`)).join("")}
+      <span class="muted small" style="align-self:center;margin-left:8px">Cor:</span>${CORES.map(c => `<button class="chip${t.cor === c ? " on" : ""}" data-act="mp-tk-cor" data-v="${c}" aria-label="cor"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${c}"></span></button>`).join("")}</div>
+    ${outros.length ? `<div class="muted small" style="margin-top:8px">Distâncias: ${outros.map(o => `<b>${esc(o.k.n)}</b> ${o.q} q (${faixa(o.q).n})`).join(" · ")}</div>` : ""}
+  </div>`;
+}
+
+// Adversário ligado a uma unidade da batalha, ou jogador ligado a uma ficha.
+function vinculo(t) {
+  if (t.k === "adv" && t.bat) { const b = achaBatalha(t.bat); return b && b.unidades.find(x => x.id === t.ref) || null; }
+  if (t.k === "pc" && t.ref) return S.fichas[t.ref] || null;
+  return null;
+}
+// Traz para o token o que mudou na batalha (PV → derrotado, condições, nome) e na ficha (condições marcadas pelo jogador).
+function sincronizar(m) {
+  const e = ler(m.id); let mudou = false;
+  const igual = (a, b) => JSON.stringify(a || []) === JSON.stringify(b || []);
+  for (const t of e.tok) {
+    const v = vinculo(t); if (!v) continue;
+    if (t.k === "adv") {
+      const fora = v.hp >= v.hpMax;
+      if (fora !== !!t.fora || !igual(t.cond, v.cond) || v.name !== t.n) { t.fora = fora; t.cond = [...(v.cond || [])]; t.n = v.name; mudou = true; }
+    } else {
+      const c = (v.data && v.data.st && v.data.st.cond) || [];
+      if (!igual(t.condF, c)) { t.condF = [...c]; mudou = true; }
+    }
+  }
+  if (mudou) gravar(m.id, e);
+}
+
+// Casas livres perto de (cx, cy), em espiral, para não empilhar tokens novos.
+function casasLivres(e, m, cx, cy, n) {
+  const [cols, rows] = m.grade, ocup = new Set(e.tok.map(t => Math.floor(t.x) + ":" + Math.floor(t.y))), out = [];
+  for (let r = 0; out.length < n && r < Math.max(cols, rows); r++)
+    for (let dy = -r; dy <= r && out.length < n; dy++) for (let dx = -r; dx <= r && out.length < n; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const x = Math.floor(cx) + dx, y = Math.floor(cy) + dy, k = x + ":" + y;
+      if (x < 0 || y < 0 || x >= cols || y >= rows || ocup.has(k)) continue;
+      ocup.add(k); out.push([x + 0.5, y + 0.5]);
+    }
+  return out;
+}
+const centroVista = (e, m) => { const t = tela(); if (t && !e.inteiro) { const k = camera(e, m, t); return [k.x, k.y]; } return [m.grade[0] / 2, m.grade[1] / 2]; };
+const tokenPc = (f, i) => { const pc = f.data || {}; return { i: uid(), k: "pc", ref: f.id, n: pc.nome || f.nome || "Jogador", ab: iniciais(pc.nome || f.nome), cl: pc.classe || "", cor: HEX.test(pc.cor || "") ? pc.cor : CORES[(i + 1) % CORES.length], s: 1, cond: [] }; };
+const tokenAdv = (b, u) => ({ i: uid(), k: "adv", ref: u.id, bat: b.id, n: u.name, img: mkValido(u.mk) ? FIGURAS[u.mk.f].img : "", ab: mkValido(u.mk) ? String(u.mk.n) : iniciais(u.name), cor: CORES[0], s: 1, cond: [...(u.cond || [])], fora: u.hp >= u.hpMax });
+
+function trazerBatalha(m, b) {
+  const e = ler(m.id), [cx, cy] = centroVista(e, m);
+  const tem = new Set(e.tok.map(t => t.ref).filter(Boolean));
+  const pcs = (b.mesa ? fichasDaMesa(b.mesa) : []).filter(f => !tem.has(f.id)).map(tokenPc);
+  const advs = b.unidades.filter(u => !tem.has(u.id)).map(u => tokenAdv(b, u));
+  casasLivres(e, m, cx - 4, cy, pcs.length).forEach(([x, y], i) => Object.assign(pcs[i], { x, y }));
+  casasLivres(e, m, cx + 4, cy, advs.length).forEach(([x, y], i) => Object.assign(advs[i], { x, y }));
+  e.tok.push(...pcs.filter(t => isFinite(t.x)), ...advs.filter(t => isFinite(t.x)));
+  gravar(m.id, e);
+  return [pcs.length, advs.length];
+}
+// Altera o token selecionado; condições de adversário ligado vão também para a batalha.
+function mudarToken(fn) {
+  const m = achar(ui.sel), e = ler(m.id), t = e.tok.find(k => k.i === ui.tokSel); if (!t) return;
+  fn(t, e); gravar(m.id, e);
 }
 
 let desligaOuvinte = null;
@@ -123,7 +224,13 @@ function montarPalco() {
     Object.assign(camEl.style, { left: (x0 / cols) * 100 + "%", top: (y0 / rows) * 100 + "%", width: ((x1 - x0) / cols) * 100 + "%", height: ((y1 - y0) / rows) * 100 + "%" });
     camEl.hidden = false;
   };
-  const desenhar = () => { const e = ler(m.id); desenharNevoa(cv, e, cols, rows, 0.62); mk.innerHTML = marcadoresHtml(e, cols, rows); desenharCam(); };
+  const cmEl = el.querySelector(".cm-wrap"), tkEl = el.querySelector(".mtks");
+  const desenhar = () => {
+    const e = ler(m.id); desenharNevoa(cv, e, cols, rows, 0.62); mk.innerHTML = marcadoresHtml(e, cols, rows); desenharCam();
+    cmEl.innerHTML = camadasSvg(e, cols, rows, { mestre: true });
+    tkEl.innerHTML = tokensHtml(e, cols, rows, { mestre: true, revelado: reveladoEm(e, cols, rows), sel: ui.tokSel });
+  };
+  sincronizar(m);
   desenhar();
   if (desligaOuvinte) desligaOuvinte();
   desligaOuvinte = ouvir(id => {
@@ -146,11 +253,32 @@ function montarPalco() {
   };
   el._inteiro = !!ler(m.id).inteiro;
   const apontarCam = (x, y) => { const e = ler(m.id), t = tela(); if (!t) return; e.cam = { x, y }; const k = camera(e, m, t); e.cam = { x: k.x, y: k.y }; gravar(m.id, e); desenharCam(); };
-  let pintando = false, camArrasto = false;
+  let pintando = false, camArrasto = false, gesto = null;
   el.addEventListener("pointerdown", ev => {
     if (ui.ferr === "ver" || ev.button > 0) return;
     const [x, y] = pos(ev), e = ler(m.id);
-    if (ui.ferr === "cam") { camArrasto = true; el.setPointerCapture(ev.pointerId); apontarCam(x, y); }
+    if (ui.ferr === "tok") {
+      const t = tokenEm(e, x, y);
+      if (!t) { if (ui.tokSel) { ui.tokSel = null; app.render(true); } return; }
+      gesto = { tipo: "tok", i: t.i, x0: t.x, y0: t.y, s: t.s || 1, mexeu: false };
+      el.setPointerCapture(ev.pointerId);
+      if (ui.tokSel !== t.i) { ui.tokSel = t.i; desenhar(); }
+    } else if (ui.ferr === "medir") {
+      const t = tokenEm(e, x, y), x0 = t ? t.x : encaixa(x, 1), y0 = t ? t.y : encaixa(y, 1);
+      gesto = { tipo: "medir", x0, y0, s0: t ? t.s || 1 : 1 };
+      e.med = { x0, y0, x1: x0, y1: y0, s0: gesto.s0, s1: 1 }; gravar(m.id, e); desenhar(); el.setPointerCapture(ev.pointerId);
+    } else if (ui.ferr === "area") {
+      const cor = CORES[ui.areaCor] || CORES[0];
+      if (ui.areaF === "circ" && ui.areaQ) {
+        const t = tokenEm(e, x, y), cx = t ? t.x : encaixa(x, 1), cy = t ? t.y : encaixa(y, 1), q = ui.areaQ;
+        e.area.push({ i: uid(), f: "circ", x: cx, y: cy, r: q + 0.5 + (t ? ((t.s || 1) - 1) / 2 : 0), cor, t: faixa(q).n });
+        gravar(m.id, e); desenhar(); app.render(true);
+      } else {
+        const a = ui.areaF === "ret" ? { i: uid(), f: "ret", x0: Math.round(x), y0: Math.round(y), x1: Math.round(x), y1: Math.round(y), cor } : { i: uid(), f: "circ", x: encaixa(x, 1), y: encaixa(y, 1), r: 0.5, cor };
+        e.area.push(a); gravar(m.id, e); desenhar();
+        gesto = { tipo: "area", i: a.i }; el.setPointerCapture(ev.pointerId);
+      }
+    } else if (ui.ferr === "cam") { camArrasto = true; el.setPointerCapture(ev.pointerId); apontarCam(x, y); }
     else if (ui.ferr === "rev" || ui.ferr === "esc") { pintando = true; el.setPointerCapture(ev.pointerId); pintar(x, y, ui.ferr === "rev"); }
     else if (ui.ferr === "marc") {
       const s = ui.tam, px = s % 2 ? Math.floor(x) + 0.5 : Math.round(x), py = s % 2 ? Math.floor(y) + 0.5 : Math.round(y);
@@ -160,11 +288,43 @@ function montarPalco() {
       let melhor = -1, d0 = Infinity;
       e.marc.forEach((k, i) => { const d = Math.hypot(k.x - x, k.y - y); if (d < d0 && d <= Math.max(0.7, (k.s || 1) / 2)) { d0 = d; melhor = i; } });
       if (melhor >= 0) { e.marc.splice(melhor, 1); gravar(m.id, e); desenhar(); app.render(true); }
+      else { const k = areaEm(e, x, y); if (k >= 0) { e.area.splice(k, 1); gravar(m.id, e); desenhar(); app.render(true); } }
     }
     ev.preventDefault();
   });
-  el.addEventListener("pointermove", ev => { if (camArrasto) { const [x, y] = pos(ev); apontarCam(x, y); return; } if (pintando) { const [x, y] = pos(ev); pintar(x, y, ui.ferr === "rev"); } });
-  const fim = () => { pintando = false; camArrasto = false; };
+  el.addEventListener("pointermove", ev => {
+    if (gesto) {
+      const [x, y] = pos(ev), e = ler(m.id);
+      if (gesto.tipo === "tok") {
+        const t = e.tok.find(k => k.i === gesto.i); if (!t) return;
+        if (!gesto.mexeu && Math.hypot(x - gesto.x0, y - gesto.y0) < 0.3) return;
+        gesto.mexeu = true; t.x = x; t.y = y;
+        e.med = { x0: gesto.x0, y0: gesto.y0, x1: encaixa(x, gesto.s), y1: encaixa(y, gesto.s), s0: 1, s1: 1 };
+      } else if (gesto.tipo === "medir") {
+        const t = tokenEm(e, x, y);
+        e.med = { x0: gesto.x0, y0: gesto.y0, x1: t ? t.x : x, y1: t ? t.y : y, s0: gesto.s0, s1: t ? t.s || 1 : 1 };
+      } else if (gesto.tipo === "area") {
+        const a = e.area.find(k => k.i === gesto.i); if (!a) return;
+        if (a.f === "ret") { a.x1 = Math.round(x); a.y1 = Math.round(y); } else a.r = Math.max(0.5, Math.round(Math.hypot(x - a.x, y - a.y) * 2) / 2);
+      }
+      gravar(m.id, e); desenhar(); return;
+    }
+    if (camArrasto) { const [x, y] = pos(ev); apontarCam(x, y); return; } if (pintando) { const [x, y] = pos(ev); pintar(x, y, ui.ferr === "rev"); } });
+  const fim = () => {
+    pintando = false; camArrasto = false;
+    const g = gesto; gesto = null; if (!g) return;
+    const e = ler(m.id);
+    if (g.tipo === "tok") {
+      const t = e.tok.find(k => k.i === g.i);
+      if (t && g.mexeu) { t.x = Math.min(cols - 0.5, Math.max(0.5, encaixa(t.x, t.s))); t.y = Math.min(rows - 0.5, Math.max(0.5, encaixa(t.y, t.s))); }
+      e.med = null; gravar(m.id, e); app.render(true);
+    } else if (g.tipo === "area") {
+      const a = e.area.find(k => k.i === g.i);
+      if (a && (a.f === "ret" ? a.x0 === a.x1 || a.y0 === a.y1 : false)) e.area = e.area.filter(k => k !== a); // retângulo sem tamanho
+      if (a && a.f === "circ" && !a.t) { const q = Math.round(a.r - 0.5); if (q >= 1) a.t = `${q} q · ${faixa(q).n}`; }
+      gravar(m.id, e); app.render(true);
+    }
+  };
   el.addEventListener("pointerup", fim); el.addEventListener("pointercancel", fim);
   // realce da sala ao passar o mouse no botão dela
   el._dica = i => {
@@ -207,8 +367,8 @@ export function aba() {
 export async function on(a, el) {
   switch (a) {
     case "mp-abrir": {
-      ui.sel = el.dataset.id; ui.zoom = 1; ui.ferr = "ver";
-      const e = ler(ui.sel); ui.fase = e.fase; ui.grade = !!e.grade;
+      ui.sel = el.dataset.id; ui.zoom = 1; ui.tokSel = null;
+      const e = ler(ui.sel); ui.fase = e.fase; ui.grade = !!e.grade; ui.ferr = e.tok.length ? "tok" : "ver";
       const m = achar(ui.sel);
       if (m && !ui.salas[m.id]) fetch(m.spec, { cache: "no-store" }).then(r => r.json()).then(j => { ui.salas[m.id] = j; }).catch(() => { ui.salas[m.id] = {}; }).finally(() => app.render(true));
       break;
@@ -229,9 +389,49 @@ export async function on(a, el) {
       });
       break;
     }
-    case "mp-ferr": ui.ferr = el.dataset.v; if (ui.ferr === "rev" || ui.ferr === "esc") alterar(e => { e.nevoa.ativa = true; }); break;
+    case "mp-ferr": ui.ferr = el.dataset.v; if (ui.ferr === "rev" || ui.ferr === "esc") alterar(e => { e.nevoa.ativa = true; }); if (ui.ferr !== "medir" && ler(ui.sel).med) alterar(e => { e.med = null; }); break;
     case "mp-inteiro": alterar(e => { e.inteiro = el.dataset.v === "1"; }); if (ui.ferr === "cam") ui.ferr = "ver"; break;
     case "mp-centro": alterar(e => { e.cam = null; }); break;
+    case "mp-af": ui.areaF = el.dataset.v; break;
+    case "mp-aq": ui.areaQ = +el.dataset.v; break;
+    case "mp-acor": ui.areaCor = +el.dataset.v; break;
+    case "mp-area-limpar": alterar(e => { e.area = []; }); break;
+    case "mp-med-limpar": alterar(e => { e.med = null; }); break;
+    case "mp-tk-bat": {
+      const m = achar(ui.sel), b = achaBatalha(el.dataset.id); if (!m || !b) return true;
+      const [p, a] = trazerBatalha(m, b);
+      toast(p + a ? `${p} jogador(es) e ${a} adversário(s) no mapa` : "Todos dessa batalha já estão no mapa");
+      if (p + a) ui.ferr = "tok";
+      break;
+    }
+    case "mp-tk-novo": {
+      const pc = el.dataset.v === "pc", nome = prompt(pc ? "Nome do jogador" : "Nome do adversário", pc ? "" : "Adversário");
+      if (nome == null) return true;
+      const m = achar(ui.sel), e = ler(m.id), [cx, cy] = centroVista(e, m), [[x, y] = [cx, cy]] = casasLivres(e, m, cx, cy, 1);
+      const n = nome.trim() || (pc ? "Jogador" : "Adversário"), outros = e.tok.filter(t => t.k === (pc ? "pc" : "adv")).length;
+      const t = { i: uid(), k: pc ? "pc" : "adv", n, ab: iniciais(n), cor: pc ? CORES[(outros + 1) % CORES.length] : CORES[0], s: 1, cond: [], x, y };
+      e.tok.push(t); gravar(m.id, e); ui.tokSel = t.i; ui.ferr = "tok";
+      break;
+    }
+    case "mp-tk-limpar": if (!confirm("Tirar todos os tokens deste mapa?")) return true; alterar(e => { e.tok = []; e.alc = null; e.med = null; }); ui.tokSel = null; break;
+    case "mp-tk-cond": case "mp-tk-cond-outra": {
+      const nome = a === "mp-tk-cond" ? el.dataset.v : (prompt("Nome da condição") || "").trim();
+      if (!nome) return true;
+      mudarToken(t => {
+        const c = new Set(t.cond || []); c.has(nome) ? c.delete(nome) : c.add(nome); t.cond = [...c];
+        const u = t.k === "adv" && vinculo(t);
+        if (u) { u.cond = [...t.cond]; salvarGM(); }
+      });
+      break;
+    }
+    case "mp-tk-foco": mudarToken((t, e) => { const v = !t.foco; e.tok.forEach(k => { k.foco = false; }); t.foco = v; }); break;
+    case "mp-tk-alc": mudarToken((t, e) => { e.alc = e.alc === t.i ? null : t.i; }); break;
+    case "mp-tk-fora": mudarToken(t => { t.fora = !t.fora; }); break;
+    case "mp-tk-oc": mudarToken(t => { t.oc = !t.oc; }); break;
+    case "mp-tk-tam": mudarToken(t => { t.s = +el.dataset.v; t.x = encaixa(t.x, t.s); t.y = encaixa(t.y, t.s); }); break;
+    case "mp-tk-cor": mudarToken(t => { t.cor = el.dataset.v; }); break;
+    case "mp-tk-cam": mudarToken((t, e) => { e.cam = { x: t.x, y: t.y }; e.inteiro = false; }); break;
+    case "mp-tk-tirar": mudarToken((t, e) => { e.tok = e.tok.filter(k => k !== t); if (e.alc === t.i) e.alc = null; }); ui.tokSel = null; break;
     case "mp-pincel": ui.pincel = +el.dataset.v; break;
     case "mp-tipo": ui.ferr = "marc"; ui.tipo = el.dataset.v; break;
     case "mp-tam": ui.tam = +el.dataset.v; break;
