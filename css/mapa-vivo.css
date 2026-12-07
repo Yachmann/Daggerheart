@@ -9,9 +9,34 @@
 @keyframes dh-fumaca{from{transform:translate(-50%,-50%) scale(.96) rotate(0deg)} to{transform:translate(-50%,-50%) scale(1.06) rotate(6deg)}}
 @media (prefers-reduced-motion:reduce){.mv{animation:none !important}}
 .mi{vertical-align:middle; object-fit:contain; background:rgba(122,100,70,.55); border-radius:6px}
-.mapa-img[data-ferr="cam"],.mapa-img[data-ferr="rev"],.mapa-img[data-ferr="esc"],.mapa-img[data-ferr="marc"],.mapa-img[data-ferr="apagar"]{cursor:crosshair; touch-action:none; user-select:none}
+.mapa-img[data-ferr="tok"],.mapa-img[data-ferr="medir"],.mapa-img[data-ferr="area"],.mapa-img[data-ferr="cam"],.mapa-img[data-ferr="rev"],.mapa-img[data-ferr="esc"],.mapa-img[data-ferr="marc"],.mapa-img[data-ferr="apagar"]{cursor:crosshair; touch-action:none; user-select:none}
 .mapa-img[data-ferr="apagar"]{cursor:not-allowed}
 .sala-dica{position:absolute; border:3px solid #ffd54a; background:rgba(255,213,74,.15); pointer-events:none; box-sizing:border-box}
 .sala-dica[hidden]{display:none}
 .cam-dica{position:absolute; border:3px dashed #5fd3ff; box-shadow:0 0 0 9999px rgba(0,0,0,.28); pointer-events:none; box-sizing:border-box}
 .cam-dica[hidden]{display:none}
+/* Camadas de combate (js/mapa-camadas.js): áreas, régua, alcance e tokens digitais */
+.cm{position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible}
+.cm-txt{font:700 .62px system-ui,"Segoe UI",sans-serif; text-anchor:middle; fill:#fff; paint-order:stroke; stroke:#000; stroke-width:.12px; stroke-linejoin:round}
+.cm-alc{font-size:.5px}
+.cm-med{font-size:.7px}
+.mtks{position:absolute; inset:0; pointer-events:none}
+.mtk{position:absolute; aspect-ratio:1; transform:translate(-50%,-50%); container-type:inline-size; line-height:1; transition:left .18s ease-out, top .18s ease-out}
+.mtk.arrastando{transition:none; z-index:3}
+.mtk-disco{position:absolute; inset:0; border-radius:50%; background:#1d1a24; border:max(2px,9cqw) solid var(--tk); box-shadow:0 0 0 max(1px,3cqw) #000a, 0 3cqw 10cqw #000c; overflow:hidden; display:flex; align-items:center; justify-content:center; box-sizing:border-box}
+.mtk-pc .mtk-disco{background:color-mix(in srgb,var(--tk) 55%,#111)}
+.mtk-img{position:absolute; inset:0; background:center/cover no-repeat}
+.mtk-ab{font:800 38cqw/1 system-ui,"Segoe UI",sans-serif; color:#fff; text-shadow:0 0 6cqw #000; letter-spacing:-1cqw}
+.mtk .emblema{width:70%; height:70%; fill:none; stroke:#fff; stroke-width:4.5; stroke-linecap:round; stroke-linejoin:round; color:#fff; filter:drop-shadow(0 0 2px #000)}
+.mtk-num{position:absolute; right:-6cqw; bottom:-6cqw; min-width:36cqw; height:36cqw; padding:0 4cqw; border-radius:20cqw; background:#111; border:4cqw solid var(--tk); color:#fff; font:800 24cqw/28cqw system-ui,sans-serif; text-align:center; box-sizing:border-box}
+.mtk-cond{position:absolute; left:50%; top:-14cqw; transform:translateX(-50%); display:flex; gap:3cqw}
+.mtk-cond i{display:block; width:24cqw; height:24cqw; border-radius:50%; border:3cqw solid #000; color:#000; font:900 15cqw/18cqw system-ui,sans-serif; font-style:normal; text-align:center; box-sizing:border-box}
+.mtk-nome{position:absolute; left:50%; top:100%; transform:translateX(-50%); margin-top:3cqw; padding:2cqw 7cqw; border-radius:8cqw; background:#000b; color:#fff; font:700 max(9px,17cqw)/1.15 system-ui,sans-serif; white-space:nowrap; max-width:260cqw; overflow:hidden; text-overflow:ellipsis}
+.mtk.fora .mtk-disco{filter:grayscale(1) brightness(.55)}
+.mtk.fora::after{content:""; position:absolute; inset:12%; background:linear-gradient(45deg,transparent 44%,#e5484d 44%,#e5484d 56%,transparent 56%),linear-gradient(-45deg,transparent 44%,#e5484d 44%,#e5484d 56%,transparent 56%)}
+.mtk.foco .mtk-disco{box-shadow:0 0 0 max(2px,6cqw) #ffd54a, 0 0 22cqw 8cqw #ffd54acc; animation:mtk-foco 1.4s ease-in-out infinite alternate}
+@keyframes mtk-foco{to{box-shadow:0 0 0 max(2px,6cqw) #ffd54a, 0 0 34cqw 14cqw #ffd54a88}}
+.mtk.oc{opacity:.5} .mtk.oc .mtk-disco{border-style:dashed}
+.mtk.coberto{opacity:.55}
+.mtk.sel .mtk-disco{outline:max(2px,6cqw) solid #5fd3ff; outline-offset:max(2px,5cqw)}
+@media (prefers-reduced-motion:reduce){.mtk{transition:none} .mtk.foco .mtk-disco{animation:none}}

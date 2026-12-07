@@ -1,0 +1,102 @@
+// Camadas de combate do mapa, desenhadas igual na aba Mapas (mestre) e no projetor:
+// tokens digitais (jogadores e adversários), áreas marcadas, régua de distância e anéis de alcance.
+// Tudo vem do estado compartilhado (js/mapa-estado.js): e.tok, e.area, e.med, e.alc. Coordenadas em quadrados da grade.
+// Sem dependências do site (o projetor importa só isto e o mapa-estado), por isso as cores são literais.
+import { emblema } from "./emblemas.js";
+
+// Regra opcional "Defined Ranges" do livro (grade de 1 polegada = 2,5 cm): até 1, 3, 6 e 12 quadrados; 13+ é Muito Longe.
+export const ALCANCES = [
+  { q: 1, n: "Corpo a Corpo", c: "#ff5a5a" },
+  { q: 3, n: "Muito Perto", c: "#ffa53a" },
+  { q: 6, n: "Perto", c: "#ffe14a" },
+  { q: 12, n: "Longe", c: "#6fd3ff" },
+  { q: Infinity, n: "Muito Longe", c: "#b9a7ff" },
+];
+// Distância em quadrados entre dois pontos/tokens, de borda a borda (token grande conta a partir da beirada).
+// Euclidiana arredondada: um passo na diagonal vale 1, dois valem 3 (como a régua mostra na mesa).
+export function distancia(a, b) {
+  const d = Math.hypot(a.x - b.x, a.y - b.y) - ((a.s || 1) - 1) / 2 - ((b.s || 1) - 1) / 2;
+  return Math.max(0, Math.round(d));
+}
+export const faixa = q => ALCANCES.find(a => q <= a.q);
+
+// As 3 condições do livro e as de efeitos mais comuns (mesmos nomes de CONDICOES/CONDICOES_EXTRA em js/gm.js).
+// Qualquer outra (texto livre) aparece cinza com a inicial.
+export const CONDS = [
+  { n: "Vulnerável", c: "#e5484d" }, { n: "Contido", c: "#e0a800" }, { n: "Oculto", c: "#8e7bff" },
+  { n: "Em Chamas", c: "#ff7a1a" }, { n: "Adormecido", c: "#5aa9e6" }, { n: "Atordoado", c: "#e6e65a" },
+  { n: "Amaldiçoado", c: "#b04de0" }, { n: "Enfeitiçado", c: "#ff6fd8" },
+];
+const corCond = n => (CONDS.find(c => c.n === n) || { c: "#9aa0a6" }).c;
+export const CORES = ["#e5484d", "#3e9bff", "#3ecf6e", "#ffc53d", "#a66bff", "#ff8a3d", "#2ed3c6", "#ff5fa8"];
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const r2 = v => Math.round(v * 100) / 100;
+
+// SVG das áreas, anéis de alcance e régua, por cima do mapa e por baixo dos tokens.
+export function camadasSvg(e, cols, rows, { mestre = false } = {}) {
+  let s = "";
+  for (const a of e.area) {
+    const c = a.cor || CORES[0];
+    if (a.f === "ret") s += `<rect x="${r2(Math.min(a.x0, a.x1))}" y="${r2(Math.min(a.y0, a.y1))}" width="${r2(Math.abs(a.x1 - a.x0))}" height="${r2(Math.abs(a.y1 - a.y0))}" fill="${c}" fill-opacity=".22" stroke="${c}" stroke-width="3" vector-effect="non-scaling-stroke"/>`;
+    else s += `<circle cx="${r2(a.x)}" cy="${r2(a.y)}" r="${r2(a.r)}" fill="${c}" fill-opacity=".22" stroke="${c}" stroke-width="3" vector-effect="non-scaling-stroke"/>`;
+    if (a.t) {
+      const [tx, ty] = a.f === "ret" ? [(a.x0 + a.x1) / 2, Math.min(a.y0, a.y1) + 0.75] : [a.x, a.y - a.r + 0.75];
+      s += `<text x="${r2(tx)}" y="${r2(ty)}" class="cm-txt">${esc(a.t)}</text>`;
+    }
+  }
+  const alvo = e.alc && e.tok.find(t => t.i === e.alc);
+  if (alvo && (mestre || !alvo.oc)) {
+    const raio = q => q + 0.5 + ((alvo.s || 1) - 1) / 2;
+    [...ALCANCES].slice(0, 4).reverse().forEach(a => {
+      s += `<circle cx="${r2(alvo.x)}" cy="${r2(alvo.y)}" r="${r2(raio(a.q))}" fill="${a.c}" fill-opacity=".07" stroke="${a.c}" stroke-width="2" stroke-dasharray="7 5" vector-effect="non-scaling-stroke"/>`;
+      s += `<text x="${r2(alvo.x)}" y="${r2(alvo.y - raio(a.q) + 0.55)}" class="cm-txt cm-alc" fill="${a.c}">${a.n}</text>`;
+    });
+  }
+  const m = e.med;
+  if (m) {
+    const q = distancia({ x: m.x0, y: m.y0, s: m.s0 }, { x: m.x1, y: m.y1, s: m.s1 }), f = faixa(q);
+    s += `<line x1="${r2(m.x0)}" y1="${r2(m.y0)}" x2="${r2(m.x1)}" y2="${r2(m.y1)}" stroke="#000" stroke-opacity=".55" stroke-width="7" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+    s += `<line x1="${r2(m.x0)}" y1="${r2(m.y0)}" x2="${r2(m.x1)}" y2="${r2(m.y1)}" stroke="${f.c}" stroke-width="3.5" stroke-dasharray="10 6" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+    s += `<circle cx="${r2(m.x0)}" cy="${r2(m.y0)}" r=".18" fill="${f.c}"/><circle cx="${r2(m.x1)}" cy="${r2(m.y1)}" r=".22" fill="${f.c}"/>`;
+    s += `<text x="${r2(m.x1)}" y="${r2(m.y1 - 0.55)}" class="cm-txt cm-med" fill="${f.c}">${q} ${q === 1 ? "quadrado" : "quadrados"} · ${f.n}</text>`;
+  }
+  return s ? `<svg class="cm" viewBox="0 0 ${cols} ${rows}" preserveAspectRatio="none" aria-hidden="true">${s}</svg>` : "";
+}
+
+// Tokens. mestre: mostra os ocultos (tracejados) e os escondidos pela névoa. revelado(x, y): célula visível no projetor.
+export function tokensHtml(e, cols, rows, { mestre = false, revelado = null, sel = null } = {}) {
+  return e.tok.map(t => {
+    const coberto = revelado && t.k !== "pc" && !revelado(t.x, t.y);
+    if (!mestre && (t.oc || coberto)) return "";
+    const conds = [...new Set([...(t.cond || []), ...(t.condF || [])])];
+    const cor = t.cor || (t.k === "pc" ? CORES[1] : CORES[0]);
+    const miolo = t.img ? `<span class="mtk-img" style="background-image:url('${esc(t.img)}')"></span>`
+      : t.cl && emblema(t.cl) ? emblema(t.cl) : `<span class="mtk-ab">${esc(t.ab || (t.n || "?").slice(0, 2))}</span>`;
+    const num = t.img && t.ab ? `<span class="mtk-num">${esc(t.ab)}</span>` : "";
+    const pips = conds.length ? `<span class="mtk-cond">${conds.slice(0, 4).map(c => `<i style="background:${corCond(c)}" title="${esc(c)}">${esc(c[0])}</i>`).join("")}</span>` : "";
+    const cls = ["mtk", "mtk-" + t.k, t.fora ? "fora" : "", t.foco ? "foco" : "", t.oc ? "oc" : "", coberto ? "coberto" : "", sel === t.i ? "sel" : ""].filter(Boolean).join(" ");
+    return `<div class="${cls}" data-tk="${esc(t.i)}" style="left:${(t.x / cols) * 100}%;top:${(t.y / rows) * 100}%;width:${(((t.s || 1) * 0.9) / cols) * 100}%;--tk:${cor}">
+      <span class="mtk-disco">${miolo}</span>${num}${pips}<span class="mtk-nome">${esc(t.n || "")}</span></div>`;
+  }).join("");
+}
+
+// Token mais próximo de um ponto (para clicar/arrastar), ou null.
+export function tokenEm(e, x, y, { mestre = true } = {}) {
+  let melhor = null, d0 = Infinity;
+  for (const t of e.tok) {
+    if (!mestre && t.oc) continue;
+    const d = Math.hypot(t.x - x, t.y - y);
+    if (d <= Math.max(0.55, (t.s || 1) * 0.5) && d < d0) { d0 = d; melhor = t; }
+  }
+  return melhor;
+}
+// Centro de casa para um token de tamanho s (ímpar: meio do quadrado; par: cruzamento das linhas).
+export const encaixa = (v, s) => ((s || 1) % 2 ? Math.floor(v) + 0.5 : Math.round(v));
+export function areaEm(e, x, y) {
+  for (let i = e.area.length - 1; i >= 0; i--) {
+    const a = e.area[i];
+    if (a.f === "ret" ? x >= Math.min(a.x0, a.x1) && x <= Math.max(a.x0, a.x1) && y >= Math.min(a.y0, a.y1) && y <= Math.max(a.y0, a.y1) : Math.hypot(a.x - x, a.y - y) <= a.r) return i;
+  }
+  return -1;
+}

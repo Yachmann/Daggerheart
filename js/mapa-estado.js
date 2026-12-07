@@ -1,7 +1,9 @@
 // Estado "ao vivo" de um mapa, compartilhado entre a mesa do mestre (aba Mapas) e a janela do projetor (projetor.html).
 // Guardado no localStorage (sobrevive a recarregar) e avisado entre janelas por BroadcastChannel. Nada vai para o servidor.
 // Forma: { fase, grade, nevoa: { ativa, rev: "0101…" (1 = revelada, uma letra por quadrado, linha a linha) }, marc: [{ i, t, x, y, s }],
-//         inteiro (projetor mostra o mapa todo, fora de escala), cam: { x, y } (centro da câmera do projetor, em quadrados; null = meio do mapa) }
+//         inteiro (projetor mostra o mapa todo, fora de escala), cam: { x, y } (centro da câmera do projetor, em quadrados; null = meio do mapa),
+//         tok: [{ i, k: "pc"|"adv", n, ab, x, y, s, cor, img, cl, cond, condF, fora, foco, oc, ref, bat }] (tokens digitais, ver js/mapa-camadas.js),
+//         area: [{ i, f: "circ"|"ret", x, y, r | x0, y0, x1, y1, cor, t }], med: { x0, y0, x1, y1, s0, s1 } | null (régua), alc: id do token com anéis de alcance }
 // x e y estão em quadrados da grade do mapa (a imagem cobre exatamente a grade), s = tamanho em quadrados.
 
 // Desenhos em img/marcadores/<tipo>-<1..3>.png (gerados por `python -m mapa.marcadores`, no mesmo traço dos mapas).
@@ -24,6 +26,10 @@ try { bc = new BroadcastChannel("dh-mapa"); } catch { /* sem BroadcastChannel: u
 function normalizar(e) {
   const o = Object.assign({ fase: null, grade: false, inteiro: false, cam: null }, e || {});
   if (!o.cam || !isFinite(o.cam.x) || !isFinite(o.cam.y)) o.cam = null;
+  o.tok = Array.isArray(o.tok) ? o.tok.filter(t => t && t.i && isFinite(t.x) && isFinite(t.y)) : [];
+  o.area = Array.isArray(o.area) ? o.area.filter(a => a && (a.f === "ret" ? isFinite(a.x0) && isFinite(a.y1) : isFinite(a.x) && a.r > 0)) : [];
+  if (!o.med || !isFinite(o.med.x0) || !isFinite(o.med.x1)) o.med = null;
+  if (o.alc && !o.tok.some(t => t.i === o.alc)) o.alc = null;
   o.nevoa = Object.assign({ ativa: false, rev: "" }, o.nevoa);
   o.marc = Array.isArray(o.marc) ? o.marc.filter(m => m && OK.has(m.t) && isFinite(m.x) && isFinite(m.y)) : [];
   return o;
@@ -72,6 +78,12 @@ export function camera(e, m, t) {
 }
 
 // ---------- névoa ----------
+// Célula visível para os jogadores? (névoa desligada = tudo visível)
+export function reveladoEm(e, cols, rows) {
+  if (!e.nevoa.ativa) return null;
+  const arr = celulas(e, cols, rows);
+  return (x, y) => { const i = Math.floor(x), j = Math.floor(y); return i < 0 || j < 0 || i >= cols || j >= rows ? true : !!arr[j * cols + i]; };
+}
 export function celulas(e, cols, rows) {
   const r = e.nevoa.rev;
   return r.length === cols * rows ? Array.from(r, c => (c === "1" ? 1 : 0)) : new Array(cols * rows).fill(0);
