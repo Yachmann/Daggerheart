@@ -112,7 +112,7 @@ function visor(m) {
     </div>
     ${opcoes(m, e)}${painelToken(m)}
   </div>${painelBatalha(m, e)}</div>
-  <p class="mq-atalhos">Atalhos: <kbd>Espaço</kbd> segurado move a câmera do projetor · <kbd>R</kbd> segurado (ou botão do meio) arrasta o mapa · <kbd>T</kbd> tokens · <kbd>M</kbd> medir · <kbd>A</kbd> área · <kbd>E</kbd> efeito · <kbd>V</kbd>/<kbd>O</kbd> revelar/ocultar · <kbd>X</kbd> apagar · <kbd>C</kbd> câmera · setas movem o token escolhido (sem token, a câmera) · <kbd>H</kbd> holofote · <kbd>G</kbd> grade · <kbd>+</kbd>/<kbd>−</kbd> zoom · <kbd>Esc</kbd> solta o token. Tecla tocada troca a ferramenta; segurada, vale só enquanto apertada.</p>
+  <p class="mq-atalhos">Atalhos: <kbd>Espaço</kbd> segurado move a câmera do projetor · <kbd>R</kbd> segurado (ou botão do meio) arrasta o mapa · <kbd>T</kbd> tokens · <kbd>M</kbd> medir · <kbd>A</kbd> área · <kbd>E</kbd> efeito · <kbd>V</kbd>/<kbd>O</kbd> revelar/ocultar · <kbd>X</kbd> apagar · <kbd>C</kbd> câmera · setas movem o token escolhido (sem token, a câmera) · <kbd>H</kbd> holofote · <kbd>I</kbd> esconde/mostra o token aos jogadores · <kbd>G</kbd> grade · <kbd>+</kbd>/<kbd>−</kbd> zoom · <kbd>Esc</kbd> solta o token. Tecla tocada troca a ferramenta; segurada, vale só enquanto apertada.</p>
   ${abas(m, e)}
   <div class="acts"><a class="btn sm" href="${esc(f.imagem)}" download="${esc(m.id)}-${esc(f.id)}.jpg">${icon("copy")} Baixar imagem</a><button class="btn sm ghost" data-act="mp-json" data-id="${esc(m.id)}">Copiar JSON do mapa</button></div>
   <p class="muted small" style="margin-top:8px">Para imprimir no tamanho real, use os PNG de alta resolução em <code>mapas-hd/${esc(m.id)}/</code> (já com o DPI certo, com e sem grade).</p>`;
@@ -285,7 +285,7 @@ function painelToken(m) {
       <div class="mq-rot">Tamanho</div><div class="mq-chips">${[1, 2, 3].map(n => ch("mp-tk-tam", (t.s || 1) === n, `${n}×${n}`, n)).join("")}</div>
       <div class="mq-rot">Cor da borda</div><div class="mq-chips">${CORES.map(c => ch("mp-tk-cor", t.cor === c, bola(c), c, ' aria-label="cor"')).join("")}</div>
       ${t.k === "adv" ? `<div class="mq-rot">Imagem</div><div class="mq-chips"><label class="chip" style="cursor:pointer">Escolher imagem…<input type="file" accept="image/*" data-ch="mp-tk-img" hidden></label>${t.ref && avatarAdv(t) ? ch("mp-tk-img-tirar", false, "Voltar à automática") : ""}</div><p class="mq-dica">Vale para todos os “${esc(refAdv(t))}”, neste e nos próximos mapas.</p>` : `<p class="mq-dica">A foto do jogador vem da ficha dele (Ajustes → Avatar do token).</p>`}
-      <div class="mq-chips" style="margin-top:8px">${ch("mp-tk-oc", t.oc, "Escondido dos jogadores")}${ch("mp-tk-cam", false, "Câmera aqui")}${ch("mp-tk-tirar", false, "Tirar do mapa")}</div>
+      <div class="mq-chips" style="margin-top:8px">${ch("mp-tk-oc", t.oc, "Escondido dos jogadores", "", ' title="Atalho: I"')}${ch("mp-tk-cam", false, "Câmera aqui")}${ch("mp-tk-tirar", false, "Tirar do mapa")}</div>
     </details>
   </aside>`;
 }
@@ -418,6 +418,7 @@ document.addEventListener("keydown", ev => {
   const acao = { Escape: () => { if (ui.tokSel) ui.tokSel = null; else ui.ferr = "ver"; },
     g: () => { ui.grade = !ui.grade; alterar(e => { e.grade = ui.grade; }); },
     h: () => { if (ui.tokSel) mudarToken((t, e) => { const v = !t.foco; e.tok.forEach(x => { x.foco = false; }); t.foco = v; }); },
+    i: () => { if (!ui.tokSel) { toast("Escolha um token primeiro"); return; } let oc = false; mudarToken(t => { t.oc = !t.oc; oc = t.oc; }); toast(oc ? "Token escondido dos jogadores" : "Token visível para os jogadores"); },
     "+": () => { ui.zoom = ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(ui.zoom) + 1)]; }, "=": null,
     "-": () => { ui.zoom = ZOOMS[Math.max(0, ZOOMS.indexOf(ui.zoom) - 1)]; } };
   acao["="] = acao["+"];
