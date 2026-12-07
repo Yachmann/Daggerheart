@@ -2,15 +2,16 @@
 import { esc, icon, toast, uid } from "../util.js";
 import { app } from "../main.js";
 import { TIPOS, VARIANTES, imgMarc, ler, gravar, ouvir, celulas, guardarCelulas, desenharNevoa, marcadoresHtml, tela, camera, TELA, reveladoEm } from "../mapa-estado.js";
-import { camadasSvg, tokensHtml, tokenEm, encaixa, areaEm, distancia, faixa, CONDS, CORES, ALCANCES } from "../mapa-camadas.js";
-import { soBatalhas, achaBatalha, salvarGM, naMesaAtiva } from "../gm.js";
+import { camadasSvg, tokensHtml, tokenEm, encaixa, areaEm, distancia, faixa, CONDS, CORES, ALCANCES, tokenArte, COR_TIPO } from "../mapa-camadas.js";
+import { reduzirImagem } from "../imagem.js";
+import { GM, soBatalhas, achaBatalha, salvarGM, naMesaAtiva, achaAdv } from "../gm.js";
 import { S, fichasDaMesa } from "../store.js";
 import { FIGURAS, valido as mkValido } from "../marcadores.js";
 
 // ferr: "ver" | "rev" (pincel que revela) | "esc" (pincel que esconde) | "marc" (põe marcador) | "apagar" (tira marcador ou área)
 //       | "cam" (move a câmera do projetor) | "tok" (seleciona e arrasta tokens) | "medir" (régua) | "area" (marca área)
 const ui = { idx: null, erro: "", sel: null, fase: null, grade: false, zoom: 1, texto: "", conf: null, ferr: "ver", tipo: "fogo", tam: 1, pincel: 0, salas: {},
-  tokSel: null, areaF: "circ", areaQ: 0, areaCor: 0 };
+  tokSel: null, areaF: "circ", areaQ: 3, areaCor: 0, aba2: "tokens" };
 let carregando = false;
 
 function carregar() {
@@ -61,20 +62,111 @@ function lista() {
   return `<div class="mapa-lista">${ms.map(m => `<button class="mapa-card" data-act="mp-abrir" data-id="${esc(m.id)}"><img src="${esc(m.thumb)}" alt="" loading="lazy"><span class="mc-t"><b>${esc(m.nome)}</b><small>${m.grade[0]}×${m.grade[1]} · ${m.fases.length} fase${m.fases.length > 1 ? "s" : ""}</small></span></button>`).join("")}</div>`;
 }
 
+// Ícones da barra de ferramentas do mapa (traço, viewBox 24)
+const IC = {
+  ver: '<path d="M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/>',
+  tok: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.8 17.6c1.3-2 3.1-3 5.2-3s3.9 1 5.2 3"/>',
+  medir: '<path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/>',
+  area: '<circle cx="12" cy="12" r="8.5" stroke-dasharray="3.2 2.6"/><circle cx="12" cy="12" r="1.6"/>',
+  marc: '<path d="M12 3c3 4 6.5 6.2 6.5 10.5a6.5 6.5 0 0 1-13 0c0-3 1.8-5 3-7 .8 1.8 1.9 2.8 3 3.2.4-2.3.5-4.5.5-6.7z"/>',
+  rev: '<path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  esc: '<path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7S2 12 2 12z"/><path d="M3 3l18 18"/>',
+  apagar: '<path d="m15.5 3.5 5 5L10 19H5.5L3 16.5z"/><path d="m10.5 8.5 5 5M9 21h12"/>',
+  cam: '<rect x="2.5" y="5.5" width="19" height="13" rx="2" stroke-dasharray="4 2.2"/><path d="M12 9.5v5M9.5 12h5"/>',
+  mais: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M10.5 7.5v6M7.5 10.5h6"/>',
+  menos: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M7.5 10.5h6"/>',
+  grade: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',
+};
+const ic = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
+const FERRAMENTAS = [
+  ["ver", "Rolar", "Só olhar e rolar o mapa"], ["tok", "Tokens", "Tocar escolhe um token; arrastar move e mostra quanto andou"],
+  ["medir", "Medir", "Arraste de um token ou ponto até outro: quadrados e alcance"], ["area", "Área", "Marca uma área: explosão, nuvem, zona perigosa"],
+  ["marc", "Efeito", "Põe fogo, fumaça, sangue... no mapa"], ["rev", "Revelar", "Pinta a névoa para mostrar aos jogadores"],
+  ["esc", "Ocultar", "Pinta a névoa para esconder dos jogadores"], ["apagar", "Apagar", "Toque num efeito ou área para tirar"],
+];
+const ZOOMS = [1, 1.6, 2.4, 3.5];
+const bola = c => `<span class="mq-cor" style="background:${c}"></span>`;
+
 function visor(m) {
   const f = m.fases.find(x => x.id === ui.fase) || m.fases[0];
-  const [cols, rows] = m.grade;
+  const [cols, rows] = m.grade, e = ler(m.id), t = tela();
+  const ferr = [...FERRAMENTAS, ...(t && !e.inteiro ? [["cam", "Câmera", "Toque no mapa para escolher o que o projetor mostra"]] : [])];
+  const zi = ZOOMS.indexOf(ui.zoom);
   return `<div class="acts" style="margin:0 0 10px;justify-content:space-between;align-items:center"><button class="btn sm ghost" data-act="mp-voltar">← Todos os mapas</button><span class="muted small">${esc(cmTxt(m))}</span></div>
-  <h2 style="margin:0 0 4px">${esc(m.nome)}</h2>${m.descricao ? `<p class="muted" style="margin:0 0 10px">${esc(m.descricao)}</p>` : ""}
-  <div class="scroll-x" style="margin-bottom:10px">
-    ${m.fases.length > 1 ? m.fases.map(x => `<button class="chip${x.id === f.id ? " on" : ""}" data-act="mp-fase" data-v="${esc(x.id)}">${esc(x.nome)}</button>`).join("") : ""}
-    <button class="chip${ui.grade ? " on" : ""}" aria-pressed="${ui.grade}" data-act="mp-grade">Grade</button>
-    ${[[1, "Ajustar"], [1.6, "160%"], [2.4, "240%"]].map(([z, n]) => `<button class="chip${ui.zoom === z ? " on" : ""}" data-act="mp-zoom" data-v="${z}">${n}</button>`).join("")}
+  <div class="mq-topo"><div class="grow"><h2 style="margin:0">${esc(m.nome)}</h2>${m.descricao ? `<p class="muted small" style="margin:2px 0 0">${esc(m.descricao)}</p>` : ""}</div>
+    <a class="btn hope" href="projetor.html?mapa=${encodeURIComponent(m.id)}&fase=${encodeURIComponent(f.id)}${ui.grade ? "&grade=1" : ""}" target="dh-projetor" title="Abre só o mapa numa janela para arrastar ao projetor (F = tela cheia)">Abrir projetor</a></div>
+  ${m.fases.length > 1 ? `<div class="mq-chips" style="margin:8px 0 0"><span class="muted small">Fase:</span>${m.fases.map(x => `<button class="chip${x.id === f.id ? " on" : ""}" data-act="mp-fase" data-v="${esc(x.id)}">${esc(x.nome)}</button>`).join("")}</div>` : ""}
+  <div class="mq">
+    <div class="mapa-vista"><div class="mapa-img" id="mp-palco" data-ferr="${ui.ferr}" style="width:${ui.zoom * 100}%"><img src="${esc(f.imagem)}" alt="${esc(m.nome)}"><div class="marcs"></div><div class="cm-wrap"></div><canvas class="nv"></canvas>${ui.grade ? `<div class="mapa-gr" style="background-size:calc(100% / ${cols}) calc(100% / ${rows})"></div>` : ""}<div class="mtks"></div><div class="sala-dica" hidden></div><div class="cam-dica" hidden></div></div></div>
+    <div class="mq-barra" role="toolbar" aria-label="Ferramentas do mapa">
+      ${ferr.map(([k, n, d]) => `<button class="mq-bt${ui.ferr === k ? " on" : ""}" data-act="mp-ferr" data-v="${k}" title="${esc(d)}" aria-pressed="${ui.ferr === k}">${ic(k)}<span>${n}</span></button>`).join("")}
+      <hr><button class="mq-bt" data-act="mp-zoom" data-v="${ZOOMS[Math.min(ZOOMS.length - 1, zi + 1)]}" title="Aproximar" ${zi >= ZOOMS.length - 1 ? "disabled" : ""}>${ic("mais")}</button><button class="mq-bt" data-act="mp-zoom" data-v="${ZOOMS[Math.max(0, zi - 1)]}" title="Afastar" ${zi <= 0 ? "disabled" : ""}>${ic("menos")}</button>
+      <button class="mq-bt${ui.grade ? " on" : ""}" data-act="mp-grade" title="Grade (também no projetor)" aria-pressed="${ui.grade}">${ic("grade")}<span>Grade</span></button>
+    </div>
+    ${opcoes(m, e)}${painelToken(m)}
   </div>
-  ${painel(m)}
-  <div class="mapa-vista"><div class="mapa-img" id="mp-palco" data-ferr="${ui.ferr}" style="width:${ui.zoom * 100}%"><img src="${esc(f.imagem)}" alt="${esc(m.nome)}"><div class="marcs"></div><div class="cm-wrap"></div><canvas class="nv"></canvas>${ui.grade ? `<div class="mapa-gr" style="background-size:calc(100% / ${cols}) calc(100% / ${rows})"></div>` : ""}<div class="mtks"></div><div class="sala-dica" hidden></div><div class="cam-dica" hidden></div></div></div>${painelToken(m)}
-  <div class="acts"><a class="btn hope" href="projetor.html?mapa=${encodeURIComponent(m.id)}&fase=${encodeURIComponent(f.id)}${ui.grade ? "&grade=1" : ""}" target="dh-projetor" title="Abre só o mapa, sem o site, para arrastar ao projetor. Na nova janela: F = tela cheia.">Projetar em tela cheia</a><a class="btn" href="${esc(f.imagem)}" download="${esc(m.id)}-${esc(f.id)}.jpg">${icon("copy")} Baixar imagem</a><button class="btn ghost" data-act="mp-json" data-id="${esc(m.id)}">Copiar JSON do mapa</button></div>
+  ${abas(m, e)}
+  <div class="acts"><a class="btn sm" href="${esc(f.imagem)}" download="${esc(m.id)}-${esc(f.id)}.jpg">${icon("copy")} Baixar imagem</a><button class="btn sm ghost" data-act="mp-json" data-id="${esc(m.id)}">Copiar JSON do mapa</button></div>
   <p class="muted small" style="margin-top:8px">Para imprimir no tamanho real, use os PNG de alta resolução em <code>mapas-hd/${esc(m.id)}/</code> (já com o DPI certo, com e sem grade).</p>`;
+}
+
+// Opções da ferramenta escolhida, num quadro flutuante ao lado da barra.
+function opcoes(m, e) {
+  const ch = (act, on, txt, v = "", extra = "") => `<button class="chip${on ? " on" : ""}" data-act="${act}"${v !== "" ? ` data-v="${esc(v)}"` : ""}${extra}>${txt}</button>`;
+  let h = "", titulo = "";
+  switch (ui.ferr) {
+    case "tok": if (e.tok.length) return ""; titulo = "Tokens"; h = `<p class="mq-dica">Nenhum token no mapa. Traga uma batalha na aba <b>Tokens</b>, abaixo do mapa.</p>`; break;
+    case "medir": titulo = "Medir distância"; h = `<p class="mq-dica">Arraste de um token (ou ponto) até outro. A régua aparece no projetor.</p>
+      <div class="mq-faixas">${ALCANCES.map((a, i) => `<span>${bola(a.c)}${a.n} <b>${i < 4 ? "até " + a.q : "13+"}</b></span>`).join("")}</div>${e.med ? `<div class="mq-chips">${ch("mp-med-limpar", false, "Apagar régua")}</div>` : ""}`; break;
+    case "area": titulo = "Marcar área"; h = `<div class="mq-chips">${ch("mp-af", ui.areaF === "circ", "Círculo", "circ")}${ch("mp-af", ui.areaF === "ret", "Retângulo", "ret")}</div>
+      ${ui.areaF === "circ" ? `<div class="mq-rot">Raio</div><div class="mq-chips">${[[1, "Corpo a Corpo"], [3, "Muito Perto"], [6, "Perto"], [0, "Livre (arraste)"]].map(([q, n]) => ch("mp-aq", ui.areaQ === q, n, q)).join("")}</div>` : `<p class="mq-dica">Arraste de um canto ao outro.</p>`}
+      <div class="mq-rot">Cor</div><div class="mq-chips">${CORES.slice(0, 6).map((c, i) => ch("mp-acor", ui.areaCor === i, bola(c), i, ` aria-label="cor ${i + 1}"`)).join("")}</div>
+      ${e.area.length ? `<div class="mq-chips" style="margin-top:6px">${ch("mp-area-limpar", false, `Apagar todas (${e.area.length})`)}</div>` : ""}`; break;
+    case "marc": titulo = "Efeitos no mapa"; h = `<div class="mq-grade">${TIPOS.map(x => `<button class="mq-ef${ui.tipo === x.t ? " on" : ""}" data-act="mp-tipo" data-v="${x.t}"><img src="${imgMarc(x.t)}" alt="" width="28" height="28"><span>${x.n}</span></button>`).join("")}</div>
+      <div class="mq-rot">Tamanho</div><div class="mq-chips">${[1, 2, 3].map(t => ch("mp-tam", ui.tam === t, `${t}×${t}`, t)).join("")}</div>`; break;
+    case "rev": case "esc": {
+      const salas = salasDe(m);
+      titulo = ui.ferr === "rev" ? "Revelar (névoa)" : "Ocultar (névoa)";
+      h = `<div class="mq-rot">Pincel</div><div class="mq-chips">${[[0, "1×1"], [1, "3×3"], [2, "5×5"]].map(([r, n]) => ch("mp-pincel", ui.pincel === r, n, r)).join("")}</div>
+        <div class="mq-chips" style="margin-top:6px">${ch("mp-tudo", false, "Revelar tudo", 1)}${ch("mp-tudo", false, "Esconder tudo", 0)}${ch("mp-nv", false, "Desligar névoa")}</div>
+        ${salas.length ? `<div class="mq-rot">Salas (mostrar/esconder)</div><div class="mq-chips">${salas.map((s, i) => `<button class="chip" data-act="mp-sala" data-sala="${i}" data-i="${i}">${esc(s.rot)}</button>`).join("")}</div>` : ""}`;
+      break;
+    }
+    case "apagar": titulo = "Apagar"; h = `<p class="mq-dica">Toque num efeito ou numa área para tirar.</p><div class="mq-chips">${e.marc.length ? ch("mp-limpar", false, `Todos os efeitos (${e.marc.length})`) : ""}${e.area.length ? ch("mp-area-limpar", false, `Todas as áreas (${e.area.length})`) : ""}</div>`; break;
+    case "cam": titulo = "Câmera do projetor"; h = `<p class="mq-dica">Toque ou arraste no mapa: o retângulo tracejado é o que aparece na mesa.</p><div class="mq-chips">${ch("mp-centro", false, "Centralizar")}</div>`; break;
+    default: return "";
+  }
+  return `<div class="mq-opc"><div class="mq-opc-t">${titulo}</div>${h}</div>`;
+}
+
+// Abas abaixo do mapa: o que não se usa a todo momento.
+function abas(m, e) {
+  const A = [["tokens", `Tokens${e.tok.length ? ` (${e.tok.length})` : ""}`], ["nevoa", `Névoa${e.nevoa.ativa ? " ●" : ""}`], ["projetor", "Projetor"], ["limpar", "Limpar"]];
+  const ch = (act, on, txt, v = "", extra = "") => `<button class="chip${on ? " on" : ""}" data-act="${act}"${v !== "" ? ` data-v="${esc(v)}"` : ""}${extra}>${txt}</button>`;
+  let h = "";
+  if (ui.aba2 === "tokens") {
+    const bs = batalhasRecentes(), cfgV = visualAdv();
+    h = `<div class="mq-rot">Trazer da batalha <span class="muted">(jogadores da mesa vinculada + adversários)</span></div>
+      <div class="mq-chips">${bs.length ? bs.map(b => `<button class="chip" data-act="mp-tk-bat" data-id="${esc(b.id)}">${esc(b.nome || "Batalha")}</button>`).join("") : `<span class="muted small">Nenhuma batalha nesta mesa.</span>`}</div>
+      <div class="mq-rot">Avulso</div><div class="mq-chips">${ch("mp-tk-novo", false, "+ Jogador", "pc")}${ch("mp-tk-novo", false, "+ Adversário", "adv")}</div>
+      <div class="mq-rot">Adversários aparecem como</div><div class="mq-chips">${ch("mp-visual", cfgV === "proprio", "Token próprio", "proprio", ' title="Arte do adversário (automática pela categoria ou a imagem que você escolher)"')}${ch("mp-visual", cfgV === "fisico", "Marcador físico", "fisico", ' title="A figura e o número dos seus marcadores de madeira"')}</div>
+      ${e.tok.length ? `<div class="mq-rot">No mapa (toque para escolher)</div><div class="mq-chips">${e.tok.map(t => `<button class="chip${ui.tokSel === t.i ? " on" : ""}" data-act="mp-tk-sel" data-v="${esc(t.i)}">${bola(t.cor || CORES[0])}${esc(t.n)}${t.fora ? " ✕" : ""}${t.oc ? " (escondido)" : ""}</button>`).join("")}</div>` : ""}`;
+  } else if (ui.aba2 === "nevoa") {
+    const nv = e.nevoa.ativa;
+    h = `<p class="muted small" style="margin:0 0 6px">Esconde partes do mapa dos jogadores; você continua vendo, escurecido. Para pintar, use <b>Revelar</b> e <b>Ocultar</b> na barra do mapa.</p>
+      <div class="mq-chips">${ch("mp-nv", nv, nv ? "Névoa ligada" : "Névoa desligada")}${nv ? ch("mp-tudo", false, "Revelar tudo", 1) + ch("mp-tudo", false, "Esconder tudo", 0) : ""}</div>`;
+  } else if (ui.aba2 === "projetor") {
+    const t = tela(), calibrar = `projetor.html?mapa=${encodeURIComponent(m.id)}&calibrar=1`;
+    if (!t) h = `<p class="muted small" style="margin:0 0 6px"><b>Escala não calibrada:</b> o mapa aparece encaixado na tela e o quadrado muda de tamanho de mapa para mapa.</p><div class="mq-chips"><a class="chip on" href="${calibrar}" target="dh-projetor">Calibrar escala dos tokens</a></div>`;
+    else {
+      const k = camera(e, m, t);
+      h = `<p class="muted small" style="margin:0 0 6px">${e.inteiro ? "<b>Mapa inteiro</b> (fora de escala)." : `<b>Escala real</b> (1 quadrado = 2,5 cm): aparecem ${Math.floor(k.vw)}×${Math.floor(k.vh)} de ${m.grade[0]}×${m.grade[1]} quadrados. Mova com a ferramenta <b>Câmera</b> da barra.`}</p>
+        <div class="mq-chips">${ch("mp-inteiro", !e.inteiro, "Escala real", 0)}${ch("mp-inteiro", e.inteiro, "Mapa inteiro", 1)}${e.inteiro ? "" : ch("mp-centro", false, "Centralizar câmera")}<a class="chip" href="${calibrar}" target="dh-projetor">Recalibrar</a></div>`;
+    }
+  } else {
+    h = `<div class="mq-chips">${ch("mp-med-limpar", false, "Régua", "", e.med ? "" : " disabled")}${ch("mp-area-limpar", false, `Áreas (${e.area.length})`, "", e.area.length ? "" : " disabled")}${ch("mp-limpar", false, `Efeitos (${e.marc.length})`, "", e.marc.length ? "" : " disabled")}${ch("mp-tk-limpar", false, `Todos os tokens (${e.tok.length})`, "", e.tok.length ? "" : " disabled")}</div>`;
+  }
+  return `<section class="card mq-abas"><div class="mq-abas-t" role="tablist">${A.map(([k, n]) => `<button role="tab" aria-selected="${ui.aba2 === k}" class="${ui.aba2 === k ? "on" : ""}" data-act="mp-aba2" data-v="${k}">${n}</button>`).join("")}</div><div class="mq-abas-c">${h}</div></section>`;
 }
 
 // ---------- mesa ao vivo: névoa de guerra e marcadores ----------
@@ -82,72 +174,32 @@ function salasDe(m) {
   const sp = ui.salas[m.id];
   return (sp ? sp.estruturas || [] : []).filter(x => x.tipo === "sala" && isFinite(x.x0) && isFinite(x.x1)).map((x, i) => ({ ...x, rot: x.nome || `Sala ${i + 1}${x.piso ? " · " + x.piso : ""}` }));
 }
-function painel(m) {
-  const e = ler(m.id), nv = e.nevoa.ativa, salas = salasDe(m);
-  const fb = (f, n, t) => `<button class="chip${ui.ferr === f ? " on" : ""}" data-act="mp-ferr" data-v="${f}"${t ? ` title="${esc(t)}"` : ""}>${n}</button>`;
-  const t = tela();
-  const calibrar = `projetor.html?mapa=${encodeURIComponent(m.id)}&calibrar=1`;
-  let proj;
-  if (!t) proj = `<div class="muted small" style="margin-bottom:4px">Projetor: <b>escala não calibrada</b> — o mapa aparece encaixado na tela e o tamanho do quadrado muda de mapa para mapa.</div>
-    <div class="scroll-x"><a class="chip on" href="${calibrar}" target="dh-projetor">Calibrar escala dos tokens</a></div>`;
-  else {
-    const k = camera(e, m, t);
-    proj = `<div class="muted small" style="margin-bottom:4px">Projetor: ${e.inteiro ? "<b>mapa inteiro</b> (fora de escala)" : `<b>escala real</b> (1 quadrado = 2,5 cm) · aparecem ${Math.floor(k.vw)}×${Math.floor(k.vh)} de ${m.grade[0]}×${m.grade[1]} quadrados — o retângulo tracejado no mapa`}</div>
-    <div class="scroll-x"><button class="chip${e.inteiro ? "" : " on"}" data-act="mp-inteiro" data-v="0">Escala real</button><button class="chip${e.inteiro ? " on" : ""}" data-act="mp-inteiro" data-v="1">Mapa inteiro</button>
-      ${e.inteiro ? "" : `${fb("cam", "Mover câmera", "Toque ou arraste no mapa para escolher o que o projetor mostra")}<button class="chip" data-act="mp-centro">Centralizar</button>`}
-      <a class="chip" href="${calibrar}" target="dh-projetor">Recalibrar</a></div>`;
-  }
-  return `<details class="card" open style="margin:0 0 10px;padding:10px 12px"><summary style="cursor:pointer;font-weight:700">Mesa ao vivo <span class="muted small" style="font-weight:400">— o que você faz aqui aparece na janela do projetor</span></summary>
-    <div style="margin-top:8px">${proj}</div>
-    <div style="margin-top:10px">${secaoTokens(m, e)}</div>
-    <div style="margin-top:10px"><div class="muted small" style="margin-bottom:4px">Névoa de guerra (esconde partes do mapa dos jogadores; você continua vendo, escurecido)</div>
-    <div class="scroll-x"><button class="chip${nv ? " on" : ""}" aria-pressed="${nv}" data-act="mp-nv">Névoa ${nv ? "ligada" : "desligada"}</button>
-      ${nv ? `<button class="chip" data-act="mp-tudo" data-v="1">Revelar tudo</button><button class="chip" data-act="mp-tudo" data-v="0">Esconder tudo</button>` : ""}</div>
-    ${nv && salas.length ? `<div class="scroll-x" style="margin-top:6px"><span class="muted small" style="align-self:center">Salas:</span>${salas.map((s, i) => `<button class="chip" data-act="mp-sala" data-sala="${i}" data-i="${i}">${esc(s.rot)}</button>`).join("")}</div>` : ""}
-    <div class="muted small" style="margin:8px 0 4px">Ferramenta</div>
-    <div class="scroll-x">${fb("ver", "Só ver", "Rolar o mapa sem alterar nada")}${fb("tok", "Tokens", "Toque num token para escolher; arraste para mover (mostra a distância andada)")}${fb("medir", "Medir distância", "Arraste de um ponto ou token até outro: mostra quadrados e o alcance (aparece no projetor)")}${fb("area", "Marcar área", "Círculo ou retângulo na mesa: explosão, nuvem, zona perigosa")}${fb("rev", "Revelar", "Pinte em cima do mapa para mostrar")}${fb("esc", "Esconder", "Pinte em cima do mapa para esconder")}${fb("apagar", "Apagar marcador", "Clique num marcador para tirar")}</div>
-    ${ui.ferr === "area" ? `<div class="scroll-x" style="margin-top:6px"><button class="chip${ui.areaF === "circ" ? " on" : ""}" data-act="mp-af" data-v="circ">Círculo</button><button class="chip${ui.areaF === "ret" ? " on" : ""}" data-act="mp-af" data-v="ret">Retângulo</button>
-      ${ui.areaF === "circ" ? [[0, "Raio livre (arraste)"], [1, "Corpo a Corpo"], [3, "Muito Perto"], [6, "Perto"]].map(([q, n]) => `<button class="chip${ui.areaQ === q ? " on" : ""}" data-act="mp-aq" data-v="${q}">${n}</button>`).join("") : ""}</div>
-      <div class="scroll-x" style="margin-top:6px"><span class="muted small" style="align-self:center">Cor:</span>${CORES.slice(0, 6).map((c, i) => `<button class="chip${ui.areaCor === i ? " on" : ""}" data-act="mp-acor" data-v="${i}" aria-label="cor ${i + 1}"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${c}"></span></button>`).join("")}</div>` : ""}
-    ${ui.ferr === "rev" || ui.ferr === "esc" ? `<div class="scroll-x" style="margin-top:6px"><span class="muted small" style="align-self:center">Pincel:</span>${[[0, "1×1"], [1, "3×3"], [2, "5×5"]].map(([r, n]) => `<button class="chip${ui.pincel === r ? " on" : ""}" data-act="mp-pincel" data-v="${r}">${n}</button>`).join("")}</div>` : ""}
-    <div class="muted small" style="margin:8px 0 4px">Marcadores (escolha e toque no mapa)</div>
-    <div class="scroll-x">${TIPOS.map(x => `<button class="chip${ui.ferr === "marc" && ui.tipo === x.t ? " on" : ""}" data-act="mp-tipo" data-v="${x.t}"><img class="mi" src="${imgMarc(x.t)}" alt="" width="22" height="22"> ${x.n}</button>`).join("")}</div>
-    <div class="scroll-x" style="margin-top:6px"><span class="muted small" style="align-self:center">Tamanho:</span>${[1, 2, 3].map(t => `<button class="chip${ui.tam === t ? " on" : ""}" data-act="mp-tam" data-v="${t}">${t}×${t}</button>`).join("")}<button class="chip" data-act="mp-limpar">Limpar marcadores (${e.marc.length})</button></div></div></details>`;
-}
-
 // ---------- tokens digitais ----------
 const HEX = /^#[0-9a-f]{6}$/i;
 const iniciais = n => String(n || "?").trim().split(/\s+/).slice(0, 2).map(p => p[0]).join("").toUpperCase();
 const batalhasRecentes = () => soBatalhas().filter(naMesaAtiva).sort((a, b) => (b.criadaEm || 0) - (a.criadaEm || 0)).slice(0, 8);
 
-function secaoTokens(m, e) {
-  const bs = batalhasRecentes();
-  return `<div class="muted small" style="margin-bottom:4px">Tokens digitais (jogadores e adversários): ficam presos ao mapa quando a câmera anda</div>
-    <div class="scroll-x">${bs.length ? `<span class="muted small" style="align-self:center">Trazer da batalha:</span>${bs.map(b => `<button class="chip" data-act="mp-tk-bat" data-id="${esc(b.id)}" title="Jogadores da mesa vinculada e adversários da batalha">${esc(b.nome || "Batalha")}</button>`).join("")}` : `<span class="muted small" style="align-self:center">Nenhuma batalha nesta mesa.</span>`}</div>
-    <div class="scroll-x" style="margin-top:6px"><button class="chip" data-act="mp-tk-novo" data-v="pc">+ Jogador</button><button class="chip" data-act="mp-tk-novo" data-v="adv">+ Adversário</button>
-      ${e.tok.length ? `<button class="chip" data-act="mp-tk-limpar">Tirar todos os tokens (${e.tok.length})</button>` : ""}
-      ${e.area.length ? `<button class="chip" data-act="mp-area-limpar">Apagar áreas (${e.area.length})</button>` : ""}
-      ${e.med ? `<button class="chip" data-act="mp-med-limpar">Apagar régua</button>` : ""}</div>`;
-}
-
+// Quadro flutuante do token escolhido (canto do mapa).
 function painelToken(m) {
   const e = ler(m.id), t = ui.tokSel && e.tok.find(k => k.i === ui.tokSel);
   if (!t) return "";
   const u = vinculo(t), conds = t.cond || [];
-  const ch = (act, on, txt, extra = "") => `<button class="chip${on ? " on" : ""}" data-act="${act}"${extra}>${txt}</button>`;
-  const outros = e.tok.filter(k => k.i !== t.i && !k.oc).map(k => ({ k, q: distancia(t, k) })).sort((a, b) => a.q - b.q).slice(0, 6);
-  return `<div class="card" style="margin:10px 0;padding:10px 12px;border-color:${esc(t.cor || "#5fd3ff")}">
-    <div class="acts" style="margin:0 0 6px;justify-content:space-between;align-items:center"><b>${esc(t.n || "Token")}</b><span class="muted small">${t.k === "pc" ? "Jogador" : "Adversário"}${u ? " · ligado à " + (t.k === "pc" ? "ficha" : "batalha") : ""}</span></div>
-    <div class="scroll-x"><span class="muted small" style="align-self:center">Condições:</span>${CONDS.map(c => ch("mp-tk-cond", conds.includes(c.n), `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${c.c};margin-right:4px"></span>${esc(c.n)}`, ` data-v="${esc(c.n)}"`)).join("")}
-      ${conds.filter(c => !CONDS.some(k => k.n === c)).map(c => ch("mp-tk-cond", true, esc(c), ` data-v="${esc(c)}"`)).join("")}<button class="chip" data-act="mp-tk-cond-outra">+ outra</button></div>
-    ${(t.condF || []).length ? `<div class="muted small" style="margin-top:4px">Da ficha do jogador: ${t.condF.map(esc).join(", ")}</div>` : ""}
-    <div class="scroll-x" style="margin-top:6px">${ch("mp-tk-foco", t.foco, "Holofote", ' title="Destaca quem está agindo agora"')}${ch("mp-tk-alc", e.alc === t.i, "Mostrar alcances", ' title="Anéis de Corpo a Corpo, Muito Perto, Perto e Longe"')}
-      ${t.k === "adv" ? ch("mp-tk-fora", t.fora, "Derrotado", u ? ' title="Vem dos PV da batalha; marcar aqui só vale até a batalha mudar"' : "") : ""}${ch("mp-tk-oc", t.oc, "Escondido dos jogadores")}
-      <button class="chip" data-act="mp-tk-cam">Câmera aqui</button><button class="chip" data-act="mp-tk-tirar">Tirar do mapa</button></div>
-    <div class="scroll-x" style="margin-top:6px"><span class="muted small" style="align-self:center">Tamanho:</span>${[1, 2, 3].map(n => ch("mp-tk-tam", (t.s || 1) === n, `${n}×${n}`, ` data-v="${n}"`)).join("")}
-      <span class="muted small" style="align-self:center;margin-left:8px">Cor:</span>${CORES.map(c => `<button class="chip${t.cor === c ? " on" : ""}" data-act="mp-tk-cor" data-v="${c}" aria-label="cor"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${c}"></span></button>`).join("")}</div>
-    ${outros.length ? `<div class="muted small" style="margin-top:8px">Distâncias: ${outros.map(o => `<b>${esc(o.k.n)}</b> ${o.q} q (${faixa(o.q).n})`).join(" · ")}</div>` : ""}
-  </div>`;
+  const ch = (act, on, txt, v = "", extra = "") => `<button class="chip${on ? " on" : ""}" data-act="${act}"${v !== "" ? ` data-v="${esc(v)}"` : ""}${extra}>${txt}</button>`;
+  const outros = e.tok.filter(k => k.i !== t.i && !k.oc).map(k => ({ k, q: distancia(t, k) })).sort((a, b) => a.q - b.q).slice(0, 8);
+  return `<aside class="mq-tok" style="--tk:${esc(t.cor || "#5fd3ff")}">
+    <div class="mq-tok-h"><span class="mq-tok-av"${t.img ? ` style="background-image:url('${esc(t.img)}')"` : ""}>${t.img ? "" : esc(t.ab || "?")}</span><div class="grow"><b>${esc(t.n || "Token")}</b><div class="muted small">${t.k === "pc" ? "Jogador" : "Adversário"}${u ? " · ligado à " + (t.k === "pc" ? "ficha" : "batalha") : ""}</div></div><button class="mq-x" data-act="mp-tk-fechar" aria-label="Fechar">×</button></div>
+    <div class="mq-chips">${ch("mp-tk-foco", t.foco, "★ Holofote", "", ' title="Destaca quem está agindo agora"')}${ch("mp-tk-alc", e.alc === t.i, "◎ Alcances", "", ' title="Anéis de Corpo a Corpo, Muito Perto, Perto e Longe"')}${t.k === "adv" ? ch("mp-tk-fora", t.fora, "✕ Derrotado", "", u ? ' title="Vem dos PV da batalha"' : "") : ""}</div>
+    <div class="mq-rot">Condições</div>
+    <div class="mq-chips">${CONDS.map(c => ch("mp-tk-cond", conds.includes(c.n), bola(c.c) + esc(c.n), c.n)).join("")}${conds.filter(c => !CONDS.some(k => k.n === c)).map(c => ch("mp-tk-cond", true, esc(c), c)).join("")}${ch("mp-tk-cond-outra", false, "+ outra")}</div>
+    ${(t.condF || []).length ? `<p class="mq-dica">Na ficha do jogador: ${t.condF.map(esc).join(", ")}</p>` : ""}
+    ${outros.length ? `<div class="mq-rot">Distâncias</div><div class="mq-dist">${outros.map(o => `<span>${bola(faixa(o.q).c)}<b>${esc(o.k.n)}</b> ${o.q} q · ${faixa(o.q).n}</span>`).join("")}</div>` : ""}
+    <details class="mq-mais"${ui.mais ? " open" : ""}><summary data-act="mp-mais">Mais opções</summary>
+      <div class="mq-rot">Tamanho</div><div class="mq-chips">${[1, 2, 3].map(n => ch("mp-tk-tam", (t.s || 1) === n, `${n}×${n}`, n)).join("")}</div>
+      <div class="mq-rot">Cor da borda</div><div class="mq-chips">${CORES.map(c => ch("mp-tk-cor", t.cor === c, bola(c), c, ' aria-label="cor"')).join("")}</div>
+      ${t.k === "adv" ? `<div class="mq-rot">Imagem</div><div class="mq-chips"><label class="chip" style="cursor:pointer">Escolher imagem…<input type="file" accept="image/*" data-ch="mp-tk-img" hidden></label>${t.ref && avatarAdv(t) ? ch("mp-tk-img-tirar", false, "Voltar à automática") : ""}</div><p class="mq-dica">Vale para todos os “${esc(refAdv(t))}”, neste e nos próximos mapas.</p>` : `<p class="mq-dica">A foto do jogador vem da ficha dele (Ajustes → Avatar do token).</p>`}
+      <div class="mq-chips" style="margin-top:8px">${ch("mp-tk-oc", t.oc, "Escondido dos jogadores")}${ch("mp-tk-cam", false, "Câmera aqui")}${ch("mp-tk-tirar", false, "Tirar do mapa")}</div>
+    </details>
+  </aside>`;
 }
 
 // Adversário ligado a uma unidade da batalha, ou jogador ligado a uma ficha.
@@ -161,42 +213,69 @@ function sincronizar(m) {
   const e = ler(m.id); let mudou = false;
   const igual = (a, b) => JSON.stringify(a || []) === JSON.stringify(b || []);
   for (const t of e.tok) {
-    const v = vinculo(t); if (!v) continue;
+    const v = vinculo(t);
+    if (!v) { if (t.k === "adv") { const img = imagemAdv(t, null); if (img !== t.img) { t.img = img; mudou = true; } } continue; }
     if (t.k === "adv") {
+      const img = imagemAdv(t, v.mk);
+      if (img !== t.img) { t.img = img; mudou = true; }
       const fora = v.hp >= v.hpMax;
       if (fora !== !!t.fora || !igual(t.cond, v.cond) || v.name !== t.n) { t.fora = fora; t.cond = [...(v.cond || [])]; t.n = v.name; mudou = true; }
     } else {
       const c = (v.data && v.data.st && v.data.st.cond) || [];
       if (!igual(t.condF, c)) { t.condF = [...c]; mudou = true; }
+      const av = (v.data && v.data.avatar) || "";
+      if (av !== (t.img || "")) { t.img = av; mudou = true; }
     }
   }
   if (mudou) gravar(m.id, e);
 }
 
-// Casas livres perto de (cx, cy), em espiral, para não empilhar tokens novos.
-function casasLivres(e, m, cx, cy, n) {
-  const [cols, rows] = m.grade, ocup = new Set(e.tok.map(t => Math.floor(t.x) + ":" + Math.floor(t.y))), out = [];
-  for (let r = 0; out.length < n && r < Math.max(cols, rows); r++)
-    for (let dy = -r; dy <= r && out.length < n; dy++) for (let dx = -r; dx <= r && out.length < n; dx++) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-      const x = Math.floor(cx) + dx, y = Math.floor(cy) + dy, k = x + ":" + y;
-      if (x < 0 || y < 0 || x >= cols || y >= rows || ocup.has(k)) continue;
-      ocup.add(k); out.push([x + 0.5, y + 0.5]);
-    }
+// Casas livres perto de (cx, cy), em espiral, para não empilhar tokens novos. tams = tamanho de cada um (1, 2 ou 3 quadrados).
+function casasLivres(e, m, cx, cy, tams) {
+  if (typeof tams === "number") tams = new Array(tams).fill(1);
+  const [cols, rows] = m.grade, ocup = new Set(), out = [];
+  const cobre = (x0, y0, s, f) => { for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) if (f(x0 + i, y0 + j) === false) return false; return true; };
+  e.tok.forEach(t => { const s = t.s || 1; cobre(Math.round(t.x - s / 2), Math.round(t.y - s / 2), s, (x, y) => { ocup.add(x + ":" + y); }); });
+  for (const s of tams) {
+    let achou = null;
+    for (let r = 0; !achou && r < Math.max(cols, rows); r++)
+      for (let dy = -r; dy <= r && !achou; dy++) for (let dx = -r; dx <= r && !achou; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const x0 = Math.floor(cx) + dx, y0 = Math.floor(cy) + dy;
+        if (x0 < 0 || y0 < 0 || x0 + s > cols || y0 + s > rows) continue;
+        if (cobre(x0, y0, s, (x, y) => !ocup.has(x + ":" + y))) achou = [x0, y0];
+      }
+    if (!achou) { out.push(null); continue; }
+    cobre(achou[0], achou[1], s, (x, y) => { ocup.add(x + ":" + y); });
+    out.push([achou[0] + s / 2, achou[1] + s / 2]);
+  }
   return out;
 }
 const centroVista = (e, m) => { const t = tela(); if (t && !e.inteiro) { const k = camera(e, m, t); return [k.x, k.y]; } return [m.grade[0] / 2, m.grade[1] / 2]; };
-const tokenPc = (f, i) => { const pc = f.data || {}; return { i: uid(), k: "pc", ref: f.id, n: pc.nome || f.nome || "Jogador", ab: iniciais(pc.nome || f.nome), cl: pc.classe || "", cor: HEX.test(pc.cor || "") ? pc.cor : CORES[(i + 1) % CORES.length], s: 1, cond: [] }; };
-const tokenAdv = (b, u) => ({ i: uid(), k: "adv", ref: u.id, bat: b.id, n: u.name, img: mkValido(u.mk) ? FIGURAS[u.mk.f].img : "", ab: mkValido(u.mk) ? String(u.mk.n) : iniciais(u.name), cor: CORES[0], s: 1, cond: [...(u.cond || [])], fora: u.hp >= u.hpMax });
+const tokenPc = (f, i) => { const pc = f.data || {}; return { i: uid(), k: "pc", ref: f.id, n: pc.nome || f.nome || "Jogador", ab: iniciais(pc.nome || f.nome), cl: pc.classe || "", img: pc.avatar || "", cor: HEX.test(pc.cor || "") ? pc.cor : CORES[(i + 1) % CORES.length], s: 1, cond: [] }; };
+// Visual dos adversários: "proprio" (imagem escolhida ou arte automática pela categoria) ou "fisico" (figura do marcador de madeira).
+const visualAdv = () => (GM.tokVisual === "fisico" ? "fisico" : "proprio");
+const refAdv = t => t.adv || t.n || "";
+const avatarAdv = t => { const r = refAdv(t); return (GM.avatares || {})[r] || (achaAdv(r) || {}).img || ""; };
+function imagemAdv(t, mk) {
+  if (visualAdv() === "fisico" && mkValido(mk)) return FIGURAS[mk.f].img;
+  return avatarAdv(t) || tokenArte((achaAdv(refAdv(t)) || {}).cat || "");
+}
+const tokenAdv = (b, u) => {
+  const t = { i: uid(), k: "adv", ref: u.id, bat: b.id, adv: u.ref, n: u.name, ab: mkValido(u.mk) ? String(u.mk.n) : String(u.num || ""), cor: COR_TIPO[u.type] || CORES[0], s: u.type === "Solo" ? 2 : 1, cond: [...(u.cond || [])], fora: u.hp >= u.hpMax };
+  t.img = imagemAdv(t, u.mk);
+  return t;
+};
 
 function trazerBatalha(m, b) {
   const e = ler(m.id), [cx, cy] = centroVista(e, m);
   const tem = new Set(e.tok.map(t => t.ref).filter(Boolean));
   const pcs = (b.mesa ? fichasDaMesa(b.mesa) : []).filter(f => !tem.has(f.id)).map(tokenPc);
   const advs = b.unidades.filter(u => !tem.has(u.id)).map(u => tokenAdv(b, u));
-  casasLivres(e, m, cx - 4, cy, pcs.length).forEach(([x, y], i) => Object.assign(pcs[i], { x, y }));
-  casasLivres(e, m, cx + 4, cy, advs.length).forEach(([x, y], i) => Object.assign(advs[i], { x, y }));
-  e.tok.push(...pcs.filter(t => isFinite(t.x)), ...advs.filter(t => isFinite(t.x)));
+  casasLivres(e, m, cx - 4, cy, pcs.map(t => t.s)).forEach((c, i) => c && Object.assign(pcs[i], { x: c[0], y: c[1] }));
+  e.tok.push(...pcs.filter(t => isFinite(t.x)));
+  casasLivres(e, m, cx + 4, cy, advs.map(t => t.s)).forEach((c, i) => c && Object.assign(advs[i], { x: c[0], y: c[1] }));
+  e.tok.push(...advs.filter(t => isFinite(t.x)));
   gravar(m.id, e);
   return [pcs.length, advs.length];
 }
@@ -364,6 +443,16 @@ export function aba() {
   return `${ui.erro ? `<div class="note info" style="margin-bottom:12px">Não consegui ler <code>mapas/index.json</code> (${esc(ui.erro)}). Gere um mapa primeiro.</div>` : ""}${m ? visor(m) : lista()}${m ? "" : gerar()}`;
 }
 
+// Eventos "change" (arquivo de imagem do token).
+export async function change(k, el) {
+  if (k !== "mp-tk-img") return false;
+  const m = achar(ui.sel), t = m && ler(m.id).tok.find(x => x.i === ui.tokSel), f = el.files && el.files[0];
+  if (!t || !f) return true;
+  try { GM.avatares[refAdv(t)] = await reduzirImagem(f); salvarGM(); toast("Imagem do token salva"); } catch (e) { toast(e.message); }
+  app.render(true);
+  return true;
+}
+
 export async function on(a, el) {
   switch (a) {
     case "mp-abrir": {
@@ -407,9 +496,10 @@ export async function on(a, el) {
     case "mp-tk-novo": {
       const pc = el.dataset.v === "pc", nome = prompt(pc ? "Nome do jogador" : "Nome do adversário", pc ? "" : "Adversário");
       if (nome == null) return true;
-      const m = achar(ui.sel), e = ler(m.id), [cx, cy] = centroVista(e, m), [[x, y] = [cx, cy]] = casasLivres(e, m, cx, cy, 1);
+      const m = achar(ui.sel), e = ler(m.id), [cx, cy] = centroVista(e, m), [[x, y] = [cx, cy]] = casasLivres(e, m, cx, cy, [1]).map(c => c || [cx, cy]);
       const n = nome.trim() || (pc ? "Jogador" : "Adversário"), outros = e.tok.filter(t => t.k === (pc ? "pc" : "adv")).length;
-      const t = { i: uid(), k: pc ? "pc" : "adv", n, ab: iniciais(n), cor: pc ? CORES[(outros + 1) % CORES.length] : CORES[0], s: 1, cond: [], x, y };
+      const t = { i: uid(), k: pc ? "pc" : "adv", n, ab: pc ? iniciais(n) : "", cor: pc ? CORES[(outros + 1) % CORES.length] : CORES[0], s: 1, cond: [], x, y };
+      if (!pc) { t.adv = n; t.img = imagemAdv(t, null); }
       e.tok.push(t); gravar(m.id, e); ui.tokSel = t.i; ui.ferr = "tok";
       break;
     }
@@ -430,6 +520,12 @@ export async function on(a, el) {
     case "mp-tk-oc": mudarToken(t => { t.oc = !t.oc; }); break;
     case "mp-tk-tam": mudarToken(t => { t.s = +el.dataset.v; t.x = encaixa(t.x, t.s); t.y = encaixa(t.y, t.s); }); break;
     case "mp-tk-cor": mudarToken(t => { t.cor = el.dataset.v; }); break;
+    case "mp-visual": GM.tokVisual = el.dataset.v; salvarGM(); break;
+    case "mp-tk-img-tirar": { const m = achar(ui.sel), t = ler(m.id).tok.find(k => k.i === ui.tokSel); if (t) { delete GM.avatares[refAdv(t)]; salvarGM(); } break; }
+    case "mp-mais": ui.mais = !ui.mais; break;
+    case "mp-aba2": ui.aba2 = el.dataset.v; break;
+    case "mp-tk-sel": ui.tokSel = el.dataset.v; ui.ferr = "tok"; break;
+    case "mp-tk-fechar": ui.tokSel = null; break;
     case "mp-tk-cam": mudarToken((t, e) => { e.cam = { x: t.x, y: t.y }; e.inteiro = false; }); break;
     case "mp-tk-tirar": mudarToken((t, e) => { e.tok = e.tok.filter(k => k !== t); if (e.alc === t.i) e.alc = null; }); ui.tokSel = null; break;
     case "mp-pincel": ui.pincel = +el.dataset.v; break;

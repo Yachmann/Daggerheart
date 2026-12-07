@@ -11,6 +11,7 @@ import { especiais, quantosEspeciais, htmlEspeciais, abriu as espAbriu, reinicia
 import { sairForma, formaAtiva } from "../forma.js";
 import { ilustracao } from "../ilustracoes.js";
 import { emblema } from "../emblemas.js";
+import { reduzirImagem } from "../imagem.js";
 import { passarItem, podePassar } from "./dar.js";
 import { condFx, condBanner, COND_CLS, dcard, feat, armaHtml, armaduraHtml, coresClasse, temaAttr, temaVars, temaEmblema, classeSub, origemTxt, expTag, verCarta, enName, voltar, corDom } from "./common.js";
 
@@ -286,7 +287,10 @@ function abaAjustes(pc, d, ro, f) {
     ${hp.tokens && !hbc.daMesa ? `<label class="f">Tokens por rodada<input type="number" min="1" max="9" value="${hbc.max}" data-ch="hbmaxp"></label>` : ""}</div>`;
   const corCard = `<div class="track"><h3 style="margin-bottom:4px">Cor do tema</h3><p class="muted small" style="margin:0 0 8px">Troca a cor principal da ficha (a da classe é o padrão). Só aparece com o tema por classe ligado, em Conta → Aparência.</p>
     <div class="acts" style="margin-top:0;align-items:center"><input type="color" data-ch="cortema" value="${/^#[0-9a-f]{6}$/i.test(pc.cor || "") ? pc.cor : "#8059cc"}" aria-label="Cor do tema" style="width:56px;height:46px;padding:2px;border-radius:12px;cursor:pointer">${pc.cor ? `<button class="btn sm ghost" data-act="corpadrao">Voltar à cor da classe</button>` : `<span class="muted small">Usando a cor da classe</span>`}</div></div>`;
-  return hbCard + corCard + `<div class="track"><h3 style="margin-bottom:8px">Básico</h3><div class="grid2">
+  const avCard = `<div class="track"><h3 style="margin-bottom:4px">Avatar do token</h3><p class="muted small" style="margin:0 0 8px">A foto ou desenho do seu personagem no mapa de batalha do mestre (recortada em círculo).</p>
+    <div class="acts" style="margin-top:0;align-items:center"><span style="flex:none;width:64px;height:64px;border-radius:50%;border:4px solid ${/^#[0-9a-f]{6}$/i.test(pc.cor || "") ? pc.cor : "var(--hope)"};background:#1d1a24 center/cover no-repeat${pc.avatar ? ` url('${esc(pc.avatar)}')` : ""};display:grid;place-items:center;color:#fff;font-weight:800">${pc.avatar ? "" : esc((pc.nome || "?").slice(0, 2).toUpperCase())}</span>
+      <label class="btn sm" style="cursor:pointer">${pc.avatar ? "Trocar imagem" : "Escolher imagem"}<input type="file" accept="image/*" data-ch="avatar" hidden></label>${pc.avatar ? `<button class="btn sm ghost" data-act="avatartirar">Tirar</button>` : ""}</div></div>`;
+  return hbCard + avCard + corCard + `<div class="track"><h3 style="margin-bottom:8px">Básico</h3><div class="grid2">
     <label class="f">Nome<input type="text" data-in="nome" data-k="anome" value="${esc(pc.nome)}"></label>
     <label class="f">Pronomes<input type="text" data-in="pron" data-k="apron" value="${esc(pc.pronomes)}"></label></div></div>
   <div class="track"><h3>Bônus manuais</h3><p class="muted small">Para efeitos de cartas, itens ou decisões do mestre que o app não calcula sozinho.</p>
@@ -475,6 +479,7 @@ export function on(a, el) {
     case "desfazernivel": desfazerNivel(); return;
     case "enviar": abrirEnvio(); return;
     case "corpadrao": ed(pc => { delete pc.cor; }); app.render(true); return;
+    case "avatartirar": ed(pc => { delete pc.avatar; }); app.render(true); return;
     case "baixarficha": { const b = new Blob([JSON.stringify({ app: "daggerheart-fichas", v: 1, em: new Date().toISOString(), fichas: [{ nome: pc.nome, data: paraEntrega(pc) }] }, null, 1)], { type: "application/json" }), u = URL.createObjectURL(b), l = document.createElement("a"); l.href = u; l.download = (pc.nome || "personagem").replace(/[^\w-]+/g, "-") + ".json"; l.click(); setTimeout(() => URL.revokeObjectURL(u), 1500); toast("Arquivo baixado: o jogador importa em Conta → Restaurar backup"); return; }
     case "duplicar": import("../store.js").then(m => { const c = JSON.parse(JSON.stringify(pc)); c.nome += " (cópia)"; const nid = m.criarFicha(c); location.hash = "#/ficha/" + nid; }); return;
     case "excluir": confirmar(`Excluir ${pc.nome || "este personagem"} para sempre? Não dá para desfazer.`, { ok: "Excluir", perigo: true }).then(async ok => { if (!ok) return; try { await excluirFicha(ID); toast("Personagem excluído"); location.hash = "#/"; } catch (e) { toast("Não foi possível excluir: " + e.message, "err"); } }); return;
@@ -563,6 +568,11 @@ function abrirEnvio() {
   gerar();
 }
 export function change(k, el) {
+  if (k === "avatar") {
+    const f = el.files && el.files[0]; if (!f) return;
+    reduzirImagem(f).then(url => { ed(pc => { pc.avatar = url; }); app.render(true); toast("Avatar salvo"); }).catch(e => toast(e.message));
+    return;
+  }
   if (k === "modelo") { ed(pc => { pc.modelo = el.checked; }); return; }
   if (k === "hbtokens") { ed(pc => { pc.hb = { ...(pc.hb || {}), tokens: el.checked }; }); app.render(true); return; }
   if (k === "hbmaxp") { ed(pc => { pc.hb = { ...(pc.hb || {}), tokMax: Math.min(9, Math.max(1, parseInt(el.value, 10) || 3)), epoca: ((pc.hb || {}).epoca || 0) + 1 }; }); app.render(true); return; }

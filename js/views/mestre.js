@@ -339,6 +339,7 @@ const atualiza = debounce(() => { const el = document.getElementById("liv"); if 
 export function change(k, el) {
   const mod = modulo(location.hash.replace(/^#\/?mestre\/?/, "").split("/"));
   if (mod) return mod.change(k, el);
+  if (k.startsWith("mp-")) { Mapas.change(k, el); return; }
   if (Locais.change(k, el)) return;
   if (k === "tkon") { TK().on = el.checked; salvarGM(); app.render(true); return; }
   if (k === "tkmax") { const t = TK(); t.max = Math.min(9, Math.max(1, parseInt(el.value, 10) || 3)); t.jog.forEach(j => (j.gasto = Math.min(j.gasto, t.max))); salvarGM(); app.render(true); return; }

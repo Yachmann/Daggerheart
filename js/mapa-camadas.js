@@ -100,3 +100,21 @@ export function areaEm(e, x, y) {
   }
   return -1;
 }
+
+// ---------- token próprio de adversário (gerado, sem imagem) ----------
+// Fundo pela categoria (humanoides, animais...), símbolo da categoria e borda pela função (Solo dourado, Líder roxo...).
+const CAT_ARTE = {
+  humanoides: ["#6a5236", '<circle cx="32" cy="23" r="9"/><path d="M15 51c2-11 9-16 17-16s15 5 17 16"/>'],
+  animais: ["#6e5a22", '<ellipse cx="32" cy="41" rx="10" ry="8.5"/><circle cx="19" cy="29" r="4.2"/><circle cx="27" cy="20" r="4.2"/><circle cx="37" cy="20" r="4.2"/><circle cx="45" cy="29" r="4.2"/>'],
+  monstros: ["#2f5a35", '<path d="M13 17c9 7 29 7 38 0-2 17-8 29-19 31C21 46 15 34 13 17z"/><path d="m23 26 3.5 9 3.5-9M34 26l3.5 9 3.5-9"/>'],
+  "mortos-vivos": ["#4b4560", '<path d="M18 31a14 14 0 0 1 28 0v6l-4 4v6H22v-6l-4-4z"/><circle cx="26" cy="32" r="3.6"/><circle cx="38" cy="32" r="3.6"/><path d="M28 47v4M32 47v4M36 47v4"/>'],
+  espiritos: ["#22565f", '<path d="M18 51V29a14 14 0 0 1 28 0v22l-5-4-4.5 4-4.5-4-4.5 4-4.5-4z"/><circle cx="27" cy="29" r="2.6"/><circle cx="37" cy="29" r="2.6"/>'],
+  constructos: ["#6b4a2c", '<circle cx="32" cy="32" r="8"/><path d="M32 12v8M32 44v8M12 32h8M44 32h8M18 18l6 6M40 40l6 6M46 18l-6 6M24 40l-6 6"/>'],
+  "": ["#3d3946", '<path d="m20 44 24-24M44 44 20 20M17 47l6-6M47 47l-6-6"/>'],
+};
+export const COR_TIPO = { Solo: "#ffc53d", Leader: "#a66bff", Bruiser: "#c0392b", Minion: "#9aa0a6", Ranged: "#3e9bff", Skulk: "#2ed3c6", Support: "#3ecf6e", Standard: "#e5484d", Horde: "#ff8a3d", Social: "#ff5fa8" };
+export function tokenArte(cat) {
+  const [cor, glifo] = CAT_ARTE[cat] || CAT_ARTE[""];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><radialGradient id="g" cx=".5" cy=".38" r=".7"><stop offset="0" stop-color="${cor}"/><stop offset="1" stop-color="#14121a"/></radialGradient></defs><rect width="64" height="64" fill="url(#g)"/><g fill="none" stroke="#f3ead9" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" transform="translate(6.4 6.4) scale(.8)">${glifo}</g></svg>`;
+  return "data:image/svg+xml," + encodeURIComponent(svg);
+}

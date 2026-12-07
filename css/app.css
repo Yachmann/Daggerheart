@@ -717,3 +717,52 @@ body.lm-open .topnav a span{display:none} body.lm-open .topnav a{padding:8px 10p
 .forma-faixa .grow{flex:1 1 170px; min-width:0} .forma-faixa .btn{flex:none}
 
 .esp .dd{width:56px; height:56px}
+
+/* ---------- Aba Mapas: barra flutuante, opções da ferramenta, token escolhido, abas ---------- */
+.mq-topo{display:flex; gap:12px; align-items:center; flex-wrap:wrap}
+.mq-chips{display:flex; flex-wrap:wrap; gap:6px; align-items:center}
+.mq-chips .chip{min-height:34px; padding:5px 12px; font-size:.86rem}
+.mq-cor{display:inline-block; width:12px; height:12px; border-radius:50%; margin-right:5px; vertical-align:-1px; box-shadow:0 0 0 1px #0004}
+.chip .mq-cor:only-child{margin-right:0}
+.mq{position:relative; margin:10px 0}
+.mq .mapa-vista{max-height:min(80vh,900px); min-height:320px}
+.mq-barra{position:absolute; left:8px; top:8px; z-index:4; display:flex; flex-direction:column; gap:3px; padding:5px; max-height:calc(100% - 16px); overflow-y:auto; scrollbar-width:thin;
+  background:color-mix(in srgb,var(--surface) 92%,transparent); border:1px solid var(--line); border-radius:14px; box-shadow:0 6px 22px #0005; backdrop-filter:blur(6px)}
+.mq-barra hr{border:0; border-top:1px solid var(--line); margin:3px 2px}
+.mq-bt{display:flex; flex-direction:column; align-items:center; gap:1px; width:54px; padding:6px 2px 4px; border:0; border-radius:10px; background:transparent; color:var(--ink); cursor:pointer; font:600 .66rem/1.1 var(--sans,system-ui)}
+.mq-bt svg{width:22px; height:22px}
+.mq-bt:hover{background:var(--surface-2)}
+.mq-bt.on{background:var(--ink); color:var(--bg)}
+.mq-bt:disabled{opacity:.35; cursor:default}
+.mq-bt:focus-visible{outline:2px solid var(--hope); outline-offset:1px}
+.mq-opc,.mq-tok{position:absolute; z-index:4; background:color-mix(in srgb,var(--surface) 95%,transparent); border:1px solid var(--line); border-radius:14px; box-shadow:0 6px 22px #0005; backdrop-filter:blur(6px);
+  padding:10px 12px; overflow-y:auto; scrollbar-width:thin; max-height:calc(100% - 16px); box-sizing:border-box}
+.mq-opc{left:78px; top:8px; width:min(300px,calc(100% - 90px))}
+.mq-opc-t{font-weight:800; font-size:.9rem; margin-bottom:6px}
+.mq-tok{right:8px; top:8px; width:min(320px,calc(100% - 90px)); border-top:4px solid var(--tk)}
+.mq-dica{margin:4px 0; font-size:.82rem; color:var(--muted)}
+.mq-rot{margin:8px 0 4px; font-size:.75rem; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--muted)}
+.mq-faixas,.mq-dist{display:grid; gap:3px; font-size:.84rem; margin:6px 0}
+.mq-grade{display:grid; grid-template-columns:repeat(auto-fill,minmax(78px,1fr)); gap:4px}
+.mq-ef{display:flex; flex-direction:column; align-items:center; gap:2px; padding:5px 2px; border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--ink); cursor:pointer; font-size:.74rem}
+.mq-ef img{object-fit:contain; background:rgba(122,100,70,.55); border-radius:6px}
+.mq-ef.on{background:var(--ink); color:var(--bg); border-color:var(--ink)}
+.mq-tok-h{display:flex; gap:10px; align-items:center; margin-bottom:8px}
+.mq-tok-av{flex:none; width:42px; height:42px; border-radius:50%; border:3px solid var(--tk); background:#1d1a24 center/cover no-repeat; color:#fff; display:grid; place-items:center; font-weight:800}
+.mq-x{flex:none; width:32px; height:32px; border-radius:50%; border:1px solid var(--line); background:var(--surface); color:var(--ink); font-size:1.2rem; line-height:1; cursor:pointer}
+.mq-mais{margin-top:8px; border-top:1px solid var(--line); padding-top:6px}
+.mq-mais summary{cursor:pointer; font-weight:700; font-size:.86rem}
+.mq-abas{padding:0; overflow:hidden; margin:0 0 10px}
+.mq-abas-t{display:flex; border-bottom:1px solid var(--line); overflow-x:auto}
+.mq-abas-t button{flex:1 0 auto; padding:10px 14px; border:0; border-bottom:3px solid transparent; background:transparent; color:var(--muted); font-weight:700; cursor:pointer}
+.mq-abas-t button.on{color:var(--ink); border-bottom-color:var(--hope)}
+.mq-abas-c{padding:10px 14px 14px}
+.mq-abas-c .mq-rot:first-child{margin-top:0}
+/* tela estreita: opções e token embaixo do mapa, barra em linha no topo */
+@media (max-width:700px){
+  .mq-barra{flex-direction:row; left:6px; right:6px; top:6px; max-height:none; overflow-x:auto; overflow-y:hidden}
+  .mq-barra hr{border-top:0; border-left:1px solid var(--line); margin:2px 3px}
+  .mq-bt{width:50px; flex:none}
+  .mq .mapa-vista{padding-top:64px}
+  .mq-opc,.mq-tok{position:static; width:auto; max-height:none; margin-top:8px; backdrop-filter:none}
+}

@@ -1,9 +1,11 @@
 // Criar ou editar adversário do zero (ou a partir de um existente)
 import { esc, icon, uid, toast, confirmar, openSheet, clone, mdBlock } from "../util.js";
-import { GM, salvarGM, adversarios, achaAdv, TIPOS, TIPO_PT, BENCH, PASSIVAS, KIND_PT, gerarAdversario, sortearHabilidade, estiloAdv, textoHab } from "../gm.js";
+import { GM, salvarGM, adversarios, achaAdv, TIPOS, TIPO_PT, CATS, BENCH, PASSIVAS, KIND_PT, gerarAdversario, sortearHabilidade, estiloAdv, textoHab } from "../gm.js";
 import { app } from "../main.js";
 import { statBlock, escolherBatalha } from "./mestre-ui.js";
 import { voltar } from "./common.js";
+import { reduzirImagem } from "../imagem.js";
+import { tokenArte, COR_TIPO } from "../mapa-camadas.js";
 
 let D = null, alvo = null;
 const RNG = [["Melee", "Corpo a Corpo"], ["Very Close", "Muito Perto"], ["Close", "Perto"], ["Far", "Longe"], ["Very Far", "Muito Longe"]];
@@ -42,6 +44,13 @@ export function html(p, q) {
     <label class="f" style="margin-top:12px">Descrição (aparência e atitude)<textarea data-in="f" data-f="desc" data-k="ed" style="min-height:70px">${esc(D.desc)}</textarea></label>
     <label class="f" style="margin-top:12px">Motivações e táticas<input type="text" data-in="f" data-f="mot" data-k="em" value="${esc(D.mot)}" placeholder="Ex.: Cobrar pedágio, nunca morrer pelo bando"></label></section>
 
+  <section class="card"><h3>Token no mapa</h3>
+    <div class="row" style="align-items:center;gap:14px;flex-wrap:wrap">
+      <span style="flex:none;width:72px;height:72px;border-radius:50%;border:5px solid ${COR_TIPO[D.type] || "#e5484d"};background:#1d1a24 center/cover url('${esc(D.img || tokenArte(D.cat || ""))}')" aria-label="Prévia do token"></span>
+      <label class="f" style="flex:1;min-width:180px">Categoria (desenho automático)<select data-ch="cat"><option value="">—</option>${CATS.map(([v, n]) => `<option value="${v}"${v === D.cat ? " selected" : ""}>${n}</option>`).join("")}</select></label>
+      <div class="acts" style="margin:0"><label class="btn sm" style="cursor:pointer">Escolher imagem…<input type="file" accept="image/*" data-ch="img" hidden></label>${D.img ? `<button class="btn sm ghost" data-act="semimg">Usar o desenho automático</button>` : ""}</div></div>
+    <p class="muted small" style="margin:8px 0 0">Aparece nos mapas quando “Adversários aparecem como: Token próprio”. A cor da borda vem do tipo (Solo dourado, Líder roxo, Brutamontes vermelho…).</p></section>
+
   <section class="card"><h3>Números</h3>
     <div class="note info" style="margin:8px 0 12px;font-size:.88rem">Referência do patamar ${D.tier}: ataque ${b.atk} · dano ${b.dano} · Dificuldade ${b.dif} · limiares ${b.lim}.</div>
     <div class="grid3">
@@ -75,6 +84,7 @@ function pronto() { return { ...clone(D), al: [D.name], src: "custom" }; }
 export function on(a, el) {
   const i = +el.dataset.i;
   switch (a) {
+    case "semimg": delete D.img; break;
     case "sorteio": { const g = gerarAdversario(D.type, D.tier); Object.assign(D, g, { id: D.id, novo: D.novo }); delete D.baseTier; break; }
     case "partir": {
       const todos = adversarios();
@@ -119,8 +129,10 @@ export function input(k, el) {
   else if (k === "th") { const [a, b] = th2(D); const v = el.value.replace(/\D/g, ""); D.th = el.dataset.f === "0" ? `${v}/${b}` : `${a}/${v}`; }
   const btn = document.querySelector('[data-act="salvar"]'); if (btn) btn.disabled = !(D.name.trim() && D.wpn.trim());
 }
-export function change(k, el) {
+export async function change(k, el) {
   const i = +el.dataset.i;
+  if (k === "cat") D.cat = el.value;
+  if (k === "img" && el.files && el.files[0]) { try { D.img = await reduzirImagem(el.files[0]); } catch (e) { toast(e.message); } }
   if (k === "tipo") { D.type = el.value; if (el.value === "Minion") { D.th = "None"; D.hp = "1"; } else if (D.th === "None") D.th = BENCH[D.tier].lim.replace(/\s/g, ""); }
   if (k === "tier") { D.tier = +el.value; }
   if (k === "rng") D.rng = el.value;
