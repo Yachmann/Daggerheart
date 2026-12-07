@@ -75,9 +75,10 @@ export function tokensHtml(e, cols, rows, { mestre = false, revelado = null, sel
       : t.cl && emblema(t.cl) ? emblema(t.cl) : `<span class="mtk-ab">${esc(t.ab || (t.n || "?").slice(0, 2))}</span>`;
     const num = t.img && t.ab ? `<span class="mtk-num">${esc(t.ab)}</span>` : "";
     const pips = conds.length ? `<span class="mtk-cond">${conds.slice(0, 4).map(c => `<i style="background:${corCond(c)}" title="${esc(c)}">${esc(c[0])}</i>`).join("")}</span>` : "";
+    const pv = mestre && t.pv ? `<span class="mtk-pv" title="PV ${t.pv[1] - t.pv[0]}/${t.pv[1]}"><i style="width:${Math.max(0, (1 - t.pv[0] / t.pv[1]) * 100)}%"></i></span>` : "";
     const cls = ["mtk", "mtk-" + t.k, t.fora ? "fora" : "", t.foco ? "foco" : "", t.oc ? "oc" : "", coberto ? "coberto" : "", sel === t.i ? "sel" : ""].filter(Boolean).join(" ");
     return `<div class="${cls}" data-tk="${esc(t.i)}" style="left:${(t.x / cols) * 100}%;top:${(t.y / rows) * 100}%;width:${(((t.s || 1) * 0.9) / cols) * 100}%;--tk:${cor}">
-      <span class="mtk-disco">${miolo}</span>${num}${pips}<span class="mtk-nome">${esc(t.n || "")}</span></div>`;
+      <span class="mtk-disco">${miolo}</span>${num}${pips}${pv}<span class="mtk-nome">${esc(t.n || "")}</span></div>`;
   }).join("");
 }
 

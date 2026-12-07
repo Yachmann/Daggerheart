@@ -766,3 +766,42 @@ body.lm-open .topnav a span{display:none} body.lm-open .topnav a{padding:8px 10p
   .mq .mapa-vista{padding-top:64px}
   .mq-opc,.mq-tok{position:static; width:auto; max-height:none; margin-top:8px; backdrop-filter:none}
 }
+/* Mapa + batalha ligada: coluna da batalha ao lado do mapa (embaixo em telas estreitas) */
+main:has(.mq-wrap.com-bat){max-width:1480px}
+.mq-wrap{display:grid; gap:10px; margin:10px 0}
+.mq-wrap .mq{margin:0}
+@media (min-width:1000px){
+  .mq-wrap{grid-template-columns:minmax(0,1fr) 330px; align-items:start}
+  .mq-bat{position:sticky; top:70px; max-height:min(80vh,900px); overflow-y:auto; scrollbar-width:thin}
+}
+.mq-bat{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:10px 12px; box-sizing:border-box}
+.mq-bat.vazio{border-style:dashed}
+.mqb-h{display:flex; gap:8px; align-items:center; margin-bottom:8px}
+.mqb-h b{font-size:1rem}
+.mqb-medo{display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding:6px 8px; border-radius:10px; background:color-mix(in srgb,var(--fear) 12%,var(--surface-2))}
+.mqb-medo .lb{font-weight:700; font-size:.85rem; min-width:62px}
+.mqb-medo .pips{gap:3px; flex:1}
+.mqb-medo .pip{width:16px; height:16px; border-radius:50%; border-width:1.5px}
+.fear .pip.on{background:var(--fear)}
+.mqb-lista{display:grid; gap:6px; margin-top:8px}
+.mqb-u{display:flex; gap:8px; align-items:flex-start; padding:6px; border:1px solid var(--line); border-left:4px solid var(--tk); border-radius:10px; background:var(--surface-2)}
+.mqb-u.sel{outline:2px solid var(--hope); outline-offset:1px}
+.mqb-u.dead{opacity:.55}
+.mqb-u.dead .mqb-n{text-decoration:line-through}
+.mqb-av{flex:none; position:relative; width:40px; height:40px; border-radius:50%; border:3px solid var(--tk); background:#1d1a24 center/cover no-repeat; cursor:pointer; padding:0}
+.mqb-av b{position:absolute; right:-6px; bottom:-6px; min-width:18px; height:18px; border-radius:9px; background:#111; color:#fff; font-size:.7rem; line-height:18px; border:2px solid var(--tk)}
+.mqb-c{flex:1; min-width:0}
+.mqb-n{display:block; width:100%; text-align:left; border:0; background:transparent; color:var(--ink); font-weight:700; padding:0; cursor:pointer; font-size:.9rem}
+.mqb-n span{display:block; font-weight:400; font-size:.74rem; color:var(--muted)}
+.mqb-pips{display:flex; align-items:center; gap:6px; margin-top:3px}
+.mqb-pips .lb{flex:none; min-width:26px; font-size:.72rem; font-weight:700; color:var(--muted)}
+.mqb-pips .pips{gap:3px}
+.mqb-pips .pip{width:20px; height:20px; border-radius:6px; border-width:1.5px}
+@media (pointer:coarse){ .mqb-pips .pip{width:26px; height:26px} .mqb-medo .pip{width:22px; height:22px} }
+.mqb-cond{display:flex; flex-wrap:wrap; gap:3px; margin-top:4px}
+.mqb-cond span{font-size:.7rem; padding:1px 7px; border-radius:999px; background:var(--surface); border:1px solid var(--line)}
+.mqb-unid{margin:6px 0 2px; padding:8px; border-radius:10px; background:var(--surface-2)}
+.mqb-unid .mqb-pips .lb{min-width:62px}
+.mqb-dano{display:flex; gap:6px; align-items:center; margin:8px 0 6px}
+.mqb-dano input{width:80px; min-height:34px}
+.mapa-card .mc-bat{color:var(--hope); font-weight:700}

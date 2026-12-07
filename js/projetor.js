@@ -29,20 +29,6 @@ function anotarTela() {
   if (t.w !== innerWidth || t.h !== innerHeight) gravarTela({ ...t, w: innerWidth, h: innerHeight });
 }
 
-function barra() {
-  const f = faseAtual(), e = ler(m.id), t = tela();
-  let info = "";
-  if (t && !e.inteiro) { const c = camera(e, m, t); info = `<small>escala real · cabem ${Math.floor(c.vw)}×${Math.floor(c.vh)} de ${m.grade[0]}×${m.grade[1]}</small>`; }
-  $("#bar").innerHTML =
-    `<b>${esc(m.nome)}</b>` +
-    (m.fases.length > 1 ? m.fases.map(x => `<button data-f="${esc(x.id)}" class="${x.id === f.id ? "on" : ""}">${esc(x.nome)}</button>`).join("") : "") +
-    `<button data-g class="${e.grade ? "on" : ""}" aria-pressed="${e.grade}">Grade</button>` +
-    (t ? `<button data-i class="${e.inteiro ? "on" : ""}" aria-pressed="${e.inteiro}">Mapa inteiro</button>` : "") +
-    `<button data-k class="${t ? "" : "alerta"}">${t ? "Calibrar" : "Calibrar escala (tokens)"}</button>` +
-    `<button data-c>${cheia() ? "Sair da tela cheia" : "Tela cheia"}</button>` + info +
-    `<small>F · G · setas · PgUp/PgDn · I · C</small>`;
-}
-
 // Redesenha tudo a partir do estado compartilhado.
 function aplicar() {
   const e = ler(m.id), f = faseAtual(), [c, l] = m.grade, img = $("#img"), pal = $("#pal"), t = tela();
@@ -61,7 +47,6 @@ function aplicar() {
   $("#cm").innerHTML = camadasSvg(e, c, l);
   $("#tk").innerHTML = tokensHtml(e, c, l, { revelado: reveladoEm(e, c, l) });
   document.title = m.nome + " · Projetor";
-  barra();
 }
 function mudar(fn) { const e = ler(m.id); fn(e); gravar(m.id, e); aplicar(); }
 
@@ -115,7 +100,7 @@ let arrasto = null, tkArr = null;
 const noMapa = ev => { const r = $("#pal").getBoundingClientRect(); return [((ev.clientX - r.left) / r.width) * m.grade[0], ((ev.clientY - r.top) / r.height) * m.grade[1]]; };
 addEventListener("pointerdown", ev => {
   acordar();
-  if (!m || calib != null || ev.button > 0 || ev.target.closest("#bar")) return;
+  if (!m || calib != null || ev.button > 0) return;
   const [x, y] = noMapa(ev), t = tokenEm(ler(m.id), x, y, { mestre: false });
   if (t) { tkArr = { i: t.i, x0: t.x, y0: t.y }; return; }
   if (emEscala()) arrasto = { x: ev.clientX, y: ev.clientY };
@@ -173,16 +158,7 @@ const redimensionar = () => { anotarTela(); if (m) aplicar(); };
 addEventListener("resize", redimensionar);
 document.addEventListener("fullscreenchange", redimensionar);
 document.addEventListener("webkitfullscreenchange", redimensionar);
-addEventListener("dblclick", e => { if (!e.target.closest("#bar") && !e.target.closest("#cal")) alternarCheia(); });
-$("#bar").addEventListener("click", e => {
-  const b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.f) mudar(s => { s.fase = b.dataset.f; });
-  else if ("g" in b.dataset) mudar(s => { s.grade = !s.grade; });
-  else if ("i" in b.dataset) mudar(s => { s.inteiro = !s.inteiro; });
-  else if ("k" in b.dataset) abrirCalib();
-  else if ("c" in b.dataset) alternarCheia();
-  acordar();
-});
+addEventListener("dblclick", e => { if (!e.target.closest("#cal")) alternarCheia(); });
 // Mudanças vindas da mesa do mestre
 ouvir(id => { if (m && (id === m.id || id === TELA)) { aplicar(); acordar(); } });
 

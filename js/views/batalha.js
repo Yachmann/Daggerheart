@@ -66,6 +66,7 @@ export function html(p) {
     <h1>${esc(b.nome)}</h1>
     <div class="bh-row"><span class="tag ${st[1]}">${st[0]}</span>
       ${b.status === "prep" ? `<button class="btn hope" data-act="iniciar">${icon("sword")} Iniciar batalha</button>` : b.status === "ativa" ? `<button class="btn" data-act="encerrar">Encerrar batalha</button>` : `<button class="btn" data-act="reabrir">Reabrir</button>`}
+      ${b.mapa ? `<a class="btn" href="#/mestre?aba=mapas&mapa=${encodeURIComponent(b.mapa)}" title="Mapa e batalha juntos: PV, Estresse, condições e Medo também pelo mapa">Abrir no mapa</a>` : `<a class="btn ghost" href="#/mestre?aba=mapas&ligar=${encodeURIComponent(b.id)}" title="Escolha o mapa desta batalha para mestrar os dois juntos">Ligar a um mapa</a>`}
       <button class="btn ghost" data-lm="toggle">⚑ Lembretes${(b.lembretes || []).filter(l => !l.feito).length ? ` (${(b.lembretes || []).filter(l => !l.feito).length})` : ""}</button>
       <button class="btn ghost" data-act="bmenu">⋯ Opções</button></div>
     ${b.cena ? `<div class="scene tx">${mdBlock(b.cena)}</div>` : ""}
