@@ -42,3 +42,6 @@
 .mtk.coberto{opacity:.55}
 .mtk.sel .mtk-disco{outline:max(2px,6cqw) solid #5fd3ff; outline-offset:max(2px,5cqw)}
 @media (prefers-reduced-motion:reduce){.mtk{transition:none} .mtk.foco .mtk-disco{animation:none}}
+.mapa-img[data-ferr="ver"]{cursor:grab}
+@media (pointer:coarse){ .mapa-img[data-ferr="ver"]{cursor:auto} }
+.mapa-img.rolando{cursor:grabbing !important; user-select:none}

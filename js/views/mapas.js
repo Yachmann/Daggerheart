@@ -2,7 +2,7 @@
 import { esc, icon, toast, uid } from "../util.js";
 import { app } from "../main.js";
 import { TIPOS, VARIANTES, imgMarc, ler, gravar, ouvir, celulas, guardarCelulas, desenharNevoa, marcadoresHtml, tela, camera, TELA, reveladoEm } from "../mapa-estado.js";
-import { camadasSvg, tokensHtml, tokenEm, encaixa, areaEm, distancia, faixa, CONDS, CORES, ALCANCES, tokenArte, COR_TIPO } from "../mapa-camadas.js";
+import { camadasSvg, tokensHtml, tokenEm, encaixa, areaEm, faixa, CONDS, CORES, ALCANCES, tokenArte, COR_TIPO } from "../mapa-camadas.js";
 import { reduzirImagem } from "../imagem.js";
 import { GM, soBatalhas, achaBatalha, salvarGM, naMesaAtiva, achaAdv, TIPO_PT } from "../gm.js";
 import { unidadeOn } from "./unidades.js";
@@ -89,6 +89,9 @@ const FERRAMENTAS = [
   ["esc", "Ocultar", "Pinta a névoa para esconder dos jogadores"], ["apagar", "Apagar", "Toque num efeito ou área para tirar"],
 ];
 const ZOOMS = [1, 1.6, 2.4, 3.5];
+// Atalhos: tecla tocada troca a ferramenta; segurada, vale só enquanto estiver apertada. Espaço segurado = câmera do projetor.
+const TECLA = { r: "ver", t: "tok", m: "medir", a: "area", e: "marc", v: "rev", o: "esc", x: "apagar", c: "cam" };
+const TECLA_DE = Object.fromEntries(Object.entries(TECLA).map(([k, f]) => [f, k.toUpperCase()]));
 const bola = c => `<span class="mq-cor" style="background:${c}"></span>`;
 
 function visor(m) {
@@ -103,12 +106,13 @@ function visor(m) {
   <div class="mq-wrap${batalhaDoMapa(m) ? " com-bat" : ""}"><div class="mq">
     <div class="mapa-vista"><div class="mapa-img" id="mp-palco" data-ferr="${ui.ferr}" style="width:${ui.zoom * 100}%"><img src="${esc(f.imagem)}" alt="${esc(m.nome)}"><div class="marcs"></div><div class="cm-wrap"></div><canvas class="nv"></canvas>${ui.grade ? `<div class="mapa-gr" style="background-size:calc(100% / ${cols}) calc(100% / ${rows})"></div>` : ""}<div class="mtks"></div><div class="sala-dica" hidden></div><div class="cam-dica" hidden></div></div></div>
     <div class="mq-barra" role="toolbar" aria-label="Ferramentas do mapa">
-      ${ferr.map(([k, n, d]) => `<button class="mq-bt${ui.ferr === k ? " on" : ""}" data-act="mp-ferr" data-v="${k}" title="${esc(d)}" aria-pressed="${ui.ferr === k}">${ic(k)}<span>${n}</span></button>`).join("")}
-      <hr><button class="mq-bt" data-act="mp-zoom" data-v="${ZOOMS[Math.min(ZOOMS.length - 1, zi + 1)]}" title="Aproximar" ${zi >= ZOOMS.length - 1 ? "disabled" : ""}>${ic("mais")}</button><button class="mq-bt" data-act="mp-zoom" data-v="${ZOOMS[Math.max(0, zi - 1)]}" title="Afastar" ${zi <= 0 ? "disabled" : ""}>${ic("menos")}</button>
-      <button class="mq-bt${ui.grade ? " on" : ""}" data-act="mp-grade" title="Grade (também no projetor)" aria-pressed="${ui.grade}">${ic("grade")}<span>Grade</span></button>
+      ${ferr.map(([k, n, d]) => `<button class="mq-bt${ui.ferr === k ? " on" : ""}" data-act="mp-ferr" data-v="${k}" title="${esc(d)} (${TECLA_DE[k]})" aria-pressed="${ui.ferr === k}" aria-keyshortcuts="${TECLA_DE[k]}">${ic(k)}<span>${n}</span></button>`).join("")}
+      <hr><button class="mq-bt" data-act="mp-zoom" data-v="${ZOOMS[Math.min(ZOOMS.length - 1, zi + 1)]}" title="Aproximar (+ ou Ctrl+roda)" ${zi >= ZOOMS.length - 1 ? "disabled" : ""}>${ic("mais")}</button><button class="mq-bt" data-act="mp-zoom" data-v="${ZOOMS[Math.max(0, zi - 1)]}" title="Afastar (− ou Ctrl+roda)" ${zi <= 0 ? "disabled" : ""}>${ic("menos")}</button>
+      <button class="mq-bt${ui.grade ? " on" : ""}" data-act="mp-grade" title="Grade, também no projetor (G)" aria-pressed="${ui.grade}">${ic("grade")}<span>Grade</span></button>
     </div>
     ${opcoes(m, e)}${painelToken(m)}
   </div>${painelBatalha(m, e)}</div>
+  <p class="mq-atalhos">Atalhos: <kbd>Espaço</kbd> segurado move a câmera do projetor · <kbd>R</kbd> segurado (ou botão do meio) arrasta o mapa · <kbd>T</kbd> tokens · <kbd>M</kbd> medir · <kbd>A</kbd> área · <kbd>E</kbd> efeito · <kbd>V</kbd>/<kbd>O</kbd> revelar/ocultar · <kbd>X</kbd> apagar · <kbd>C</kbd> câmera · setas movem o token escolhido (sem token, a câmera) · <kbd>H</kbd> holofote · <kbd>G</kbd> grade · <kbd>+</kbd>/<kbd>−</kbd> zoom · <kbd>Esc</kbd> solta o token. Tecla tocada troca a ferramenta; segurada, vale só enquanto apertada.</p>
   ${abas(m, e)}
   <div class="acts"><a class="btn sm" href="${esc(f.imagem)}" download="${esc(m.id)}-${esc(f.id)}.jpg">${icon("copy")} Baixar imagem</a><button class="btn sm ghost" data-act="mp-json" data-id="${esc(m.id)}">Copiar JSON do mapa</button></div>
   <p class="muted small" style="margin-top:8px">Para imprimir no tamanho real, use os PNG de alta resolução em <code>mapas-hd/${esc(m.id)}/</code> (já com o DPI certo, com e sem grade).</p>`;
@@ -229,13 +233,12 @@ function painelBatalha(m, e) {
   </aside>`;
 }
 
-// PV, Estresse e dano do adversário ligado, no quadro do token. Usa as mesmas ações da página da batalha.
+// PV, Estresse e habilidades do adversário ligado, no quadro do token. Usa as mesmas ações da página da batalha.
 function controlesUnidade(u) {
   return `<div class="mqb-unid">
     <div class="mqb-pips"><span class="lb">PV <b>${u.hp}/${u.hpMax}</b></span><div class="pips pv">${pipsU(u.hpMax, u.hp, "uhp", u.id)}</div></div>
     ${u.stMax ? `<div class="mqb-pips"><span class="lb">Est <b>${u.st}/${u.stMax}</b></span><div class="pips es">${pipsU(u.stMax, u.st, "ust", u.id)}</div></div>` : ""}
-    <div class="mqb-dano"><input type="number" min="1" inputmode="numeric" placeholder="Dano" data-k="dm${esc(u.id)}" aria-label="Dano recebido"><button class="btn sm hope" data-act="udmg" data-id="${esc(u.id)}">Aplicar</button><span class="muted small">Lim. ${u.maj ?? "–"}/${u.sev ?? "–"}</span></div>
-    <div class="mq-chips"><button class="chip" data-act="uhab" data-id="${esc(u.id)}">Habilidades</button>${u.hp >= u.hpMax ? `<button class="chip" data-act="mp-bat-revive" data-id="${esc(u.id)}">Desfazer derrota</button>` : `<button class="chip" data-act="udie" data-id="${esc(u.id)}">✕ Derrotar</button>`}</div>
+    <div class="mq-chips" style="margin-top:6px"><button class="chip" data-act="uhab" data-id="${esc(u.id)}">Habilidades</button></div>
   </div>`;
 }
 const batalhaDaUnidade = id => soBatalhas().find(b => b.unidades.some(u => u.id === id)) || null;
@@ -271,7 +274,6 @@ function painelToken(m) {
   if (!t) return "";
   const u = vinculo(t), conds = t.cond || [];
   const ch = (act, on, txt, v = "", extra = "") => `<button class="chip${on ? " on" : ""}" data-act="${act}"${v !== "" ? ` data-v="${esc(v)}"` : ""}${extra}>${txt}</button>`;
-  const outros = e.tok.filter(k => k.i !== t.i && !k.oc).map(k => ({ k, q: distancia(t, k) })).sort((a, b) => a.q - b.q).slice(0, 8);
   return `<aside class="mq-tok" style="--tk:${esc(t.cor || "#5fd3ff")}">
     <div class="mq-tok-h"><span class="mq-tok-av"${t.img ? ` style="background-image:url('${esc(t.img)}')"` : ""}>${t.img ? "" : esc(t.ab || "?")}</span><div class="grow"><b>${esc(t.n || "Token")}</b><div class="muted small">${t.k === "pc" ? "Jogador" : "Adversário"}${u ? " · ligado à " + (t.k === "pc" ? "ficha" : "batalha") : ""}</div></div><button class="mq-x" data-act="mp-tk-fechar" aria-label="Fechar">×</button></div>
     <div class="mq-chips">${ch("mp-tk-foco", t.foco, "★ Holofote", "", ' title="Destaca quem está agindo agora"')}${ch("mp-tk-alc", e.alc === t.i, "◎ Alcances", "", ' title="Anéis de Corpo a Corpo, Muito Perto, Perto e Longe"')}${t.k === "adv" && !u ? ch("mp-tk-fora", t.fora, "✕ Derrotado") : ""}</div>
@@ -279,7 +281,6 @@ function painelToken(m) {
     <div class="mq-rot">Condições</div>
     <div class="mq-chips">${CONDS.map(c => ch("mp-tk-cond", conds.includes(c.n), bola(c.c) + esc(c.n), c.n)).join("")}${conds.filter(c => !CONDS.some(k => k.n === c)).map(c => ch("mp-tk-cond", true, esc(c), c)).join("")}${ch("mp-tk-cond-outra", false, "+ outra")}</div>
     ${(t.condF || []).length ? `<p class="mq-dica">Na ficha do jogador: ${t.condF.map(esc).join(", ")}</p>` : ""}
-    ${outros.length ? `<div class="mq-rot">Distâncias</div><div class="mq-dist">${outros.map(o => `<span>${bola(faixa(o.q).c)}<b>${esc(o.k.n)}</b> ${o.q} q · ${faixa(o.q).n}</span>`).join("")}</div>` : ""}
     <details class="mq-mais"${ui.mais ? " open" : ""}><summary data-act="mp-mais">Mais opções</summary>
       <div class="mq-rot">Tamanho</div><div class="mq-chips">${[1, 2, 3].map(n => ch("mp-tk-tam", (t.s || 1) === n, `${n}×${n}`, n)).join("")}</div>
       <div class="mq-rot">Cor da borda</div><div class="mq-chips">${CORES.map(c => ch("mp-tk-cor", t.cor === c, bola(c), c, ' aria-label="cor"')).join("")}</div>
@@ -375,6 +376,71 @@ function mudarToken(fn) {
 
 let desligaOuvinte = null;
 let marcaId = 0;
+// Ferramenta valendo agora: a temporária (tecla segurada) ou a escolhida na barra.
+const F = () => ui.temp || ui.ferr;
+function camDisponivel() { const e = ui.sel && ler(ui.sel); return !!(e && tela() && !e.inteiro); }
+// Mostra a ferramenta temporária sem redesenhar a página (para não cortar um arrasto no meio).
+function mostrarFerr() {
+  const el = document.getElementById("mp-palco"); if (el) el.dataset.ferr = F();
+  document.querySelectorAll('.mq-barra [data-act="mp-ferr"]').forEach(b => { const on = b.dataset.v === F(); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+}
+function moverCam(dx, dy) {
+  const m = achar(ui.sel), e = ler(m.id), t = tela(); if (!t || e.inteiro) return;
+  const k = camera(e, m, t); e.cam = { x: k.x + dx, y: k.y + dy }; const k2 = camera(e, m, t); e.cam = { x: k2.x, y: k2.y }; gravar(m.id, e);
+}
+let teclaDown = null; // { k, t, f }
+document.addEventListener("keydown", ev => {
+  if (!document.getElementById("mp-palco") || !ui.sel) return;
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  const alvo = ev.target, tag = alvo && alvo.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (alvo && alvo.isContentEditable) || document.querySelector(".sheet-wrap, dialog[open]")) return;
+  const k = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
+  if (k === " ") {
+    ev.preventDefault(); if (ev.repeat) return;
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // não "clicar" o botão focado
+    if (!camDisponivel()) { toast("Câmera só com o projetor em escala real (aba Projetor, abaixo do mapa)"); return; }
+    teclaDown = { k, t: Date.now(), so: true }; ui.temp = "cam"; mostrarFerr(); return;
+  }
+  if (TECLA[k]) {
+    ev.preventDefault(); if (ev.repeat) return;
+    if (TECLA[k] === "cam" && !camDisponivel()) { toast("Câmera só com o projetor em escala real"); return; }
+    teclaDown = { k, t: Date.now() }; ui.temp = TECLA[k]; mostrarFerr(); return;
+  }
+  const m = achar(ui.sel); if (!m) return;
+  if (k.startsWith("Arrow")) {
+    ev.preventDefault();
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
+    const e = ler(m.id), t = ui.tokSel && e.tok.find(x => x.i === ui.tokSel);
+    if (t) { const [c, r] = m.grade, h = (t.s || 1) / 2; t.x = Math.min(c - h, Math.max(h, t.x + d[0])); t.y = Math.min(r - h, Math.max(h, t.y + d[1])); gravar(m.id, e); app.render(true); }
+    else if (camDisponivel()) { const n = ev.shiftKey ? 5 : 1; moverCam(d[0] * n, d[1] * n); app.render(true); }
+    return;
+  }
+  const acao = { Escape: () => { if (ui.tokSel) ui.tokSel = null; else ui.ferr = "ver"; },
+    g: () => { ui.grade = !ui.grade; alterar(e => { e.grade = ui.grade; }); },
+    h: () => { if (ui.tokSel) mudarToken((t, e) => { const v = !t.foco; e.tok.forEach(x => { x.foco = false; }); t.foco = v; }); },
+    "+": () => { ui.zoom = ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(ui.zoom) + 1)]; }, "=": null,
+    "-": () => { ui.zoom = ZOOMS[Math.max(0, ZOOMS.indexOf(ui.zoom) - 1)]; } };
+  acao["="] = acao["+"];
+  if (acao[k]) { ev.preventDefault(); acao[k](); app.render(true); }
+});
+document.addEventListener("keyup", ev => {
+  if (!teclaDown) return;
+  const k = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
+  if (k === " ") ev.preventDefault();
+  if (k !== teclaDown.k) return;
+  const curta = Date.now() - teclaDown.t < 280 && !teclaDown.so, f = ui.temp;
+  teclaDown = null; ui.temp = null;
+  if (curta && f) { ui.ferr = f; if ((f === "rev" || f === "esc") && ui.sel) alterar(e => { e.nevoa.ativa = true; }); app.render(true); } // tocou: troca de vez
+  else mostrarFerr(); // segurou: volta para a ferramenta de antes
+});
+addEventListener("blur", () => { if (teclaDown) { teclaDown = null; ui.temp = null; mostrarFerr(); } });
+// Ctrl + roda do mouse sobre o mapa: zoom do mapa (e não da página)
+document.addEventListener("wheel", ev => {
+  if (!ev.ctrlKey || !ev.target.closest || !ev.target.closest("#mp-palco")) return;
+  ev.preventDefault();
+  const i = ZOOMS.indexOf(ui.zoom), n = Math.max(0, Math.min(ZOOMS.length - 1, i + (ev.deltaY < 0 ? 1 : -1)));
+  if (n !== i) { ui.zoom = ZOOMS[n]; app.render(true); }
+}, { passive: false });
 function montarPalco() {
   const el = document.getElementById("mp-palco");
   if (!el || el._ok) return;
@@ -421,20 +487,26 @@ function montarPalco() {
   el._inteiro = !!ler(m.id).inteiro;
   const apontarCam = (x, y) => { const e = ler(m.id), t = tela(); if (!t) return; e.cam = { x, y }; const k = camera(e, m, t); e.cam = { x: k.x, y: k.y }; gravar(m.id, e); desenharCam(); };
   let pintando = false, camArrasto = false, gesto = null;
+  const vista = el.parentElement;
+  el.addEventListener("mousedown", ev => { if (ev.button === 1) ev.preventDefault(); }); // sem auto-rolagem do botão do meio
   el.addEventListener("pointerdown", ev => {
-    if (ui.ferr === "ver" || ev.button > 0) return;
+    if (ev.button === 1 || (F() === "ver" && ev.button === 0 && ev.pointerType !== "touch")) {
+      gesto = { tipo: "rolar", cx: ev.clientX, cy: ev.clientY, l: vista.scrollLeft, t: vista.scrollTop, wy: scrollY };
+      el.setPointerCapture(ev.pointerId); el.classList.add("rolando"); ev.preventDefault(); return;
+    }
+    if (F() === "ver" || ev.button > 0) return;
     const [x, y] = pos(ev), e = ler(m.id);
-    if (ui.ferr === "tok") {
+    if (F() === "tok") {
       const t = tokenEm(e, x, y);
       if (!t) { if (ui.tokSel) { ui.tokSel = null; app.render(true); } return; }
       gesto = { tipo: "tok", i: t.i, x0: t.x, y0: t.y, s: t.s || 1, mexeu: false };
       el.setPointerCapture(ev.pointerId);
       if (ui.tokSel !== t.i) { ui.tokSel = t.i; desenhar(); }
-    } else if (ui.ferr === "medir") {
+    } else if (F() === "medir") {
       const t = tokenEm(e, x, y), x0 = t ? t.x : encaixa(x, 1), y0 = t ? t.y : encaixa(y, 1);
       gesto = { tipo: "medir", x0, y0, s0: t ? t.s || 1 : 1 };
       e.med = { x0, y0, x1: x0, y1: y0, s0: gesto.s0, s1: 1 }; gravar(m.id, e); desenhar(); el.setPointerCapture(ev.pointerId);
-    } else if (ui.ferr === "area") {
+    } else if (F() === "area") {
       const cor = CORES[ui.areaCor] || CORES[0];
       if (ui.areaF === "circ" && ui.areaQ) {
         const t = tokenEm(e, x, y), cx = t ? t.x : encaixa(x, 1), cy = t ? t.y : encaixa(y, 1), q = ui.areaQ;
@@ -445,13 +517,13 @@ function montarPalco() {
         e.area.push(a); gravar(m.id, e); desenhar();
         gesto = { tipo: "area", i: a.i }; el.setPointerCapture(ev.pointerId);
       }
-    } else if (ui.ferr === "cam") { camArrasto = true; el.setPointerCapture(ev.pointerId); apontarCam(x, y); }
-    else if (ui.ferr === "rev" || ui.ferr === "esc") { pintando = true; el.setPointerCapture(ev.pointerId); pintar(x, y, ui.ferr === "rev"); }
-    else if (ui.ferr === "marc") {
+    } else if (F() === "cam") { camArrasto = true; el.setPointerCapture(ev.pointerId); apontarCam(x, y); }
+    else if (F() === "rev" || F() === "esc") { pintando = true; el.setPointerCapture(ev.pointerId); pintar(x, y, F() === "rev"); }
+    else if (F() === "marc") {
       const s = ui.tam, px = s % 2 ? Math.floor(x) + 0.5 : Math.round(x), py = s % 2 ? Math.floor(y) + 0.5 : Math.round(y);
       e.marc.push({ i: Date.now() + "-" + ++marcaId, t: ui.tipo, v: 1 + Math.floor(Math.random() * VARIANTES), x: px, y: py, s });
       gravar(m.id, e); desenhar();
-    } else if (ui.ferr === "apagar") {
+    } else if (F() === "apagar") {
       let melhor = -1, d0 = Infinity;
       e.marc.forEach((k, i) => { const d = Math.hypot(k.x - x, k.y - y); if (d < d0 && d <= Math.max(0.7, (k.s || 1) / 2)) { d0 = d; melhor = i; } });
       if (melhor >= 0) { e.marc.splice(melhor, 1); gravar(m.id, e); desenhar(); app.render(true); }
@@ -460,6 +532,13 @@ function montarPalco() {
     ev.preventDefault();
   });
   el.addEventListener("pointermove", ev => {
+    if (gesto && gesto.tipo === "rolar") {
+      const dx = ev.clientX - gesto.cx, dy = ev.clientY - gesto.cy;
+      vista.scrollLeft = gesto.l - dx; vista.scrollTop = gesto.t - dy;
+      const sobra = (gesto.t - dy) - vista.scrollTop; // o que a caixa do mapa não rolou vai para a página
+      if (sobra) scrollTo(scrollX, gesto.wy + sobra);
+      return;
+    }
     if (gesto) {
       const [x, y] = pos(ev), e = ler(m.id);
       if (gesto.tipo === "tok") {
@@ -476,10 +555,10 @@ function montarPalco() {
       }
       gravar(m.id, e); desenhar(); return;
     }
-    if (camArrasto) { const [x, y] = pos(ev); apontarCam(x, y); return; } if (pintando) { const [x, y] = pos(ev); pintar(x, y, ui.ferr === "rev"); } });
+    if (camArrasto) { const [x, y] = pos(ev); apontarCam(x, y); return; } if (pintando) { const [x, y] = pos(ev); pintar(x, y, F() === "rev"); } });
   const fim = () => {
     pintando = false; camArrasto = false;
-    const g = gesto; gesto = null; if (!g) return;
+    const g = gesto; gesto = null; el.classList.remove("rolando"); if (!g || g.tipo === "rolar") return;
     const e = ler(m.id);
     if (g.tipo === "tok") {
       const t = e.tok.find(k => k.i === g.i);
