@@ -1,6 +1,7 @@
 // Estado "ao vivo" de um mapa, compartilhado entre a mesa do mestre (aba Mapas) e a janela do projetor (projetor.html).
 // Guardado no localStorage (sobrevive a recarregar) e avisado entre janelas por BroadcastChannel. Nada vai para o servidor.
-// Forma: { fase, grade, nevoa: { ativa, rev: "0101…" (1 = revelada, uma letra por quadrado, linha a linha) }, marc: [{ i, t, x, y, s }] }
+// Forma: { fase, grade, nevoa: { ativa, rev: "0101…" (1 = revelada, uma letra por quadrado, linha a linha) }, marc: [{ i, t, x, y, s }],
+//         inteiro (projetor mostra o mapa todo, fora de escala), cam: { x, y } (centro da câmera do projetor, em quadrados; null = meio do mapa) }
 // x e y estão em quadrados da grade do mapa (a imagem cobre exatamente a grade), s = tamanho em quadrados.
 
 // Desenhos em img/marcadores/<tipo>-<1..3>.png (gerados por `python -m mapa.marcadores`, no mesmo traço dos mapas).
@@ -21,7 +22,8 @@ let bc = null;
 try { bc = new BroadcastChannel("dh-mapa"); } catch { /* sem BroadcastChannel: usa o evento storage */ }
 
 function normalizar(e) {
-  const o = Object.assign({ fase: null, grade: false }, e || {});
+  const o = Object.assign({ fase: null, grade: false, inteiro: false, cam: null }, e || {});
+  if (!o.cam || !isFinite(o.cam.x) || !isFinite(o.cam.y)) o.cam = null;
   o.nevoa = Object.assign({ ativa: false, rev: "" }, o.nevoa);
   o.marc = Array.isArray(o.marc) ? o.marc.filter(m => m && OK.has(m.t) && isFinite(m.x) && isFinite(m.y)) : [];
   return o;
@@ -30,6 +32,7 @@ function receber(id, e) { mem[id] = normalizar(e); ouvintes.forEach(f => { try {
 
 if (bc) bc.onmessage = ev => ev.data && ev.data.id && receber(ev.data.id, ev.data.e);
 addEventListener("storage", ev => {
+  if (ev.key === TELA) { ouvintes.forEach(f => { try { f(TELA); } catch (x) { console.error(x); } }); return; }
   if (!ev.key || !ev.key.startsWith("dh-mapa-") || !ev.newValue) return;
   try { receber(ev.key.slice(8), JSON.parse(ev.newValue)); } catch { /* ignora */ }
 });
@@ -47,6 +50,26 @@ export function gravar(id, e) {
 }
 // Chama f(id) quando OUTRA janela muda o estado de um mapa. Devolve a função que cancela.
 export function ouvir(f) { ouvintes.add(f); return () => ouvintes.delete(f); }
+
+// ---------- escala do projetor (uma por computador) ----------
+// pxq = pixels de tela (CSS) por 2,5 cm na mesa, medido na calibração; w, h = tamanho da janela do projetor em pixels CSS.
+// O projetor grava; a aba Mapas lê para desenhar o retângulo do que está sendo projetado. ouvir() avisa com id === TELA.
+export const TELA = "dh-projetor-tela";
+export const CM_TOKEN = 2.5;
+export function tela() {
+  try { const t = JSON.parse(localStorage.getItem(TELA)); if (t && t.pxq > 4) return t; } catch { /* nada */ }
+  return null;
+}
+export function gravarTela(t) { try { localStorage.setItem(TELA, JSON.stringify(t)); } catch { /* nada */ } }
+// Pixels de tela por quadrado deste mapa (o quadrado do mapa pode não ser 2,5 cm).
+export const pxQuadrado = (t, m) => t.pxq * ((m.cm_por_quadrado || CM_TOKEN) / CM_TOKEN);
+// Quantos quadrados cabem na janela do projetor e o centro da câmera, preso para não mostrar fora do mapa.
+export function camera(e, m, t) {
+  const [cols, rows] = m.grade, q = pxQuadrado(t, m), vw = t.w / q, vh = t.h / q;
+  const c = e.cam || { x: cols / 2, y: rows / 2 };
+  const prende = (v, vis, tot) => (vis >= tot ? tot / 2 : Math.min(tot - vis / 2, Math.max(vis / 2, v)));
+  return { x: prende(c.x, vw, cols), y: prende(c.y, vh, rows), vw, vh, q };
+}
 
 // ---------- névoa ----------
 export function celulas(e, cols, rows) {

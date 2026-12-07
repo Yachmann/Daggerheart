@@ -305,7 +305,7 @@ LUZ = {
 TOPO = {
     "formato": texto("sempre \"daggerheart-mapa\"", True), "versao": inteiro("sempre 1", True),
     "nome": texto("titulo do mapa", True), "descricao": texto("uma linha sobre o local (aparece no site)"),
-    "grade": dict(t="grade", o=True, d="[colunas, linhas] em quadrados (8 a 60)"),
+    "grade": dict(t="grade", o=True, d="[colunas, linhas] em quadrados (8 a 60); o projetor em escala real mostra ~30x18 de cada vez, entao a area de cada luta deve caber nisso"),
     "bioma": enum(list(BIOMAS), "terreno de fundo", True),
     "seed": inteiro("mesmo numero = mesmo mapa (padrao 1)"),
     "px_por_quadrado": inteiro("resolucao, 40 a 140 (padrao 100)"),

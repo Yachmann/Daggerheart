@@ -9,4 +9,4 @@ Coloque aqui a resposta da IA com o JSON do mapa e o GitHub desenha sozinho, sem
 
 Se o JSON tiver erro, a execução fica vermelha e o resumo dela traz a lista de problemas em português: copie e cole para a IA corrigir, depois edite o mesmo arquivo com o JSON novo e salve de novo.
 
-Para redesenhar tudo (por exemplo, depois de melhorar o gerador): Actions → **Gerar mapas** → *Run workflow* com o campo vazio.
+Para redesenhar (por exemplo, depois de melhorar o gerador): Actions → **Gerar mapas** → *Run workflow*. Campo vazio redesenha os arquivos desta pasta; escreva `publicados` para redesenhar todos os mapas do site.
