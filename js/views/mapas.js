@@ -2,7 +2,7 @@
 import { esc, icon, toast, uid, mdBlock } from "../util.js";
 import { app } from "../main.js";
 import { TIPOS, VARIANTES, imgMarc, ler, gravar, ouvir, celulas, guardarCelulas, desenharNevoa, marcadoresHtml, tela, camera, TELA, reveladoEm } from "../mapa-estado.js";
-import { camadasSvg, tokensHtml, tokenEm, encaixa, areaEm, faixa, CONDS, CORES, ALCANCES, tokenArte, COR_TIPO } from "../mapa-camadas.js";
+import { camadasSvg, atualizarTokens, tokenEm, encaixa, areaEm, faixa, CONDS, CORES, ALCANCES, tokenArte, COR_TIPO } from "../mapa-camadas.js";
 import { reduzirImagem } from "../imagem.js";
 import { GM, soBatalhas, achaBatalha, salvarGM, naMesaAtiva, achaAdv, TIPO_PT } from "../gm.js";
 import { unidadeOn } from "./unidades.js";
@@ -491,10 +491,12 @@ function montarPalco() {
     camEl.hidden = false;
   };
   const cmEl = el.querySelector(".cm-wrap"), tkEl = el.querySelector(".mtks");
+  let pintando = false, camArrasto = false, gesto = null;
   const desenhar = () => {
-    const e = ler(m.id); desenharNevoa(cv, e, cols, rows, 0.62); mk.innerHTML = marcadoresHtml(e, cols, rows); desenharCam();
-    cmEl.innerHTML = camadasSvg(e, cols, rows, { mestre: true });
-    tkEl.innerHTML = tokensHtml(e, cols, rows, { mestre: true, revelado: reveladoEm(e, cols, rows), sel: ui.tokSel });
+    const e = ler(m.id); desenharNevoa(cv, e, cols, rows, 0.62); desenharCam();
+    const troca = (n, h) => { const k = h.replace(/ style="--t:[^"]*"/, ""); if (n._h !== k) { n.innerHTML = h; n._h = k; } };
+    troca(mk, marcadoresHtml(e, cols, rows)); troca(cmEl, camadasSvg(e, cols, rows, { mestre: true }));
+    atualizarTokens(tkEl, e, cols, rows, { mestre: true, revelado: reveladoEm(e, cols, rows), sel: ui.tokSel, arrasto: gesto && gesto.tipo === "tok" ? gesto.i : null });
   };
   sincronizar(m);
   desenhar();
@@ -519,7 +521,6 @@ function montarPalco() {
   };
   el._inteiro = !!ler(m.id).inteiro;
   const apontarCam = (x, y) => { const e = ler(m.id), t = tela(); if (!t) return; e.cam = { x, y }; const k = camera(e, m, t); e.cam = { x: k.x, y: k.y }; gravar(m.id, e); desenharCam(); };
-  let pintando = false, camArrasto = false, gesto = null;
   const vista = el.parentElement, img = el.querySelector("img");
   // Mantém o ponto do mapa que estava no centro da caixa ao redesenhar (zoom, seleção, token movido).
   const restaurar = () => {
