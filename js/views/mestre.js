@@ -18,7 +18,11 @@ import { expTag } from "./common.js";
 import { nomearBatalha, GRUPOS } from "../batalha-nomes.js";
 
 const ui = { aba: "batalhas", ft: "", bq: "", q: "", tipo: "", tier: "", cat: "", fonte: "", livro: "adv", gt: "Standard", gp: 1, gen: null, rc: { tema: "qualquer", tier: 1, jog: 4, adj: 0, nomear: false, grupo: "gangue" }, rcRes: null, comp: "", compCat: "geral", it: null, itCat: "Arma", itTier: "" };
-const ABAS = [["batalhas", "Batalhas"], ["biblioteca", "Biblioteca"], ["geradores", "Geradores"], ["locais", "Locais"], ["mapas", "Mapas"], ["notas", "Notas"], ["ia", "Conectar IA"]];
+// Abas principais (o que se usa na mesa) e o resto num menu "Mais" que abre sob demanda.
+const PRINC = [["batalhas", "Batalhas", "sword"], ["cenas", "Cenas", "book"], ["mapas", "Mapas", "map"]];
+const MAIS = [["tokens", "Tokens de ação", "Gastar e reiniciar os tokens dos jogadores"], ["biblioteca", "Biblioteca", "Adversários e ambientes do livro"], ["geradores", "Geradores", "Sortear batalha, adversário, complicação, item"],
+  ["locais", "Locais", "Lugares do mundo"], ["notas", "Notas", "Lore, facções, segredos"], ["ia", "Conectar IA", "Instruções para o seu projeto do Claude"]];
+const ABAS = [...PRINC, ...MAIS];
 
 function sub(p) { return p[0] || ""; }
 function modulo(p) { const s = sub(p); return s === "batalha" ? Batalha : s === "adversario" ? Editor : s === "importar" ? Importar : s === "cena" ? Cena : null; }
@@ -31,13 +35,28 @@ export function html(p, q) {
   if (q.aba && ABAS.some(a => a[0] === q.aba)) ui.aba = q.aba;
   if (ui.aba === "mapas") Mapas.query(q);
   if (!user() && sb) { /* funciona local; avisa */ }
-  const corpo = { batalhas: abaBatalhas, biblioteca: abaBiblioteca, geradores: abaGeradores, locais: Locais.aba, mapas: Mapas.aba, notas: abaNotas, ia: abaIA }[ui.aba]();
-  const st = !sb ? "" : !user() ? `<div class="note info" style="margin-bottom:14px">Sem conta, suas batalhas ficam só neste aparelho. <a href="#/conta">Entre</a> para guardá-las na nuvem e abrir no celular.</div>` : gmStatus.erro === "tabela" ? `<div class="err" style="margin-bottom:14px">As tabelas do mestre ainda não existem no banco: rode o arquivo <code>supabase-fichas.sql</code> (versão nova) no Supabase. Enquanto isso, tudo fica salvo neste aparelho.</div>` : "";
-  return `<div class="page-h"><h1>Mestre</h1><div class="sub">Prepare batalhas, crie adversários e conduza a mesa.</div></div>
-  ${barraMesa()}
-  <div class="scroll-x" role="tablist">${ABAS.map(([k, n]) => `<button class="chip${ui.aba === k ? " on" : ""}" role="tab" aria-selected="${ui.aba === k}" data-act="aba" data-v="${k}">${n}</button>`).join("")}</div>
-  ${painelTokens()}
-  <div style="margin-top:14px">${st}${corpo}</div>`;
+  window.__dhBatMapa = null; // a aba Mapas religa se houver batalha no mapa aberto
+  const corpo = { batalhas: () => abaBatalhas("batalha"), cenas: () => abaBatalhas("cena"), biblioteca: abaBiblioteca, geradores: abaGeradores, locais: Locais.aba, mapas: () => Mapas.aba({ tokens: painelTokens }), notas: abaNotas, ia: abaIA, tokens: () => painelTokens(true) }[ui.aba]();
+  const st = !sb ? "" : !user() ? `<div class="note info" style="margin-bottom:14px">Sem conta, suas batalhas ficam só neste aparelho. <a href="#/conta">Entre</a> para guardá-las na nuvem e abrir no celular.</div>` : gmStatus.erro === "tabela" ? `<div class="err" style="margin-bottom:14px">As tabelas do mestre ainda não existem no Supabase. Rode o arquivo <code>supabase/schema.sql</code> no SQL Editor.</div>` : "";
+  if (ui.aba === "mapas" && Mapas.aberto()) return corpo; // mapa aberto = tela de batalha: sem cabeçalho, tudo na coluna ao lado
+  return `${cabecalho()}<div style="margin-top:14px">${st}${corpo}</div>`;
+}
+
+// Cabeçalho do Mestre: título, mesa ativa, as 3 abas principais e o menu "Mais".
+function cabecalho() {
+  const noMais = MAIS.find(a => a[0] === ui.aba);
+  return `<div class="mst-h">
+    <h1>Mestre</h1>${seletorMesa()}
+    <div class="mst-abas" role="tablist">${PRINC.map(([k, n, ic]) => `<button role="tab" class="${ui.aba === k ? "on" : ""}" aria-selected="${ui.aba === k}" data-act="aba" data-v="${k}">${icon(ic)}<span>${n}</span></button>`).join("")}
+      <details class="mst-mais"${ui.maisAberto ? " open" : ""}><summary class="${noMais ? "on" : ""}" data-act="mst-mais">${noMais ? esc(noMais[1]) : "Mais"} <span aria-hidden="true">▾</span></summary>
+        <div class="mst-menu">${MAIS.map(([k, n, d]) => `<button class="${ui.aba === k ? "on" : ""}" data-act="aba" data-v="${k}"><b>${n}</b><small>${d}</small></button>`).join("")}</div></details></div>
+  </div>`;
+}
+function seletorMesa() {
+  const ms = mesasDoMestre(); if (!ms.length) return "";
+  const v = mesaAtiva() || "", n = f => GM.batalhas.filter(f).length, semMesa = n(r => !mesaDe(r));
+  const op = (id, nome, q) => `<option value="${esc(id)}"${v === id ? " selected" : ""}>${esc(nome)} (${q})</option>`;
+  return `<label class="mst-mesa" title="Batalhas, cenas e mapas mostram só a mesa escolhida">${icon("users")}<select data-ch="mesaat" aria-label="Mesa ativa">${op("", "Todas as mesas", GM.batalhas.length)}${ms.map(m => op(m.id, m.nome, n(r => mesaDe(r) === m.id))).join("")}${semMesa || v === SEM_MESA ? op(SEM_MESA, "Sem mesa", semMesa) : ""}</select></label>`;
 }
 
 // ---------- Mesa ativa: batalhas e cenas só aparecem para a mesa escolhida ----------
@@ -58,7 +77,7 @@ function moverRegistro(id) {
 // aparece aqui, e "Reiniciar" devolve os tokens no celular de todos); (2) uma lista manual para quem joga sem ficha no site.
 const TK = () => (GM.tokens = Object.assign({ on: false, max: 3, aberto: true, jog: [] }, GM.tokens || {}));
 const bolinhas = (max, resta) => { let b = ""; for (let k = 0; k < max; k++) b += `<span class="tok mini${k < resta ? " on" : ""}"></span>`; return `<span class="tokens" style="display:inline-flex;gap:4px;margin-left:8px">${b}</span>`; };
-function painelTokens() {
+function painelTokens(cheio = false) {
   const t = TK(), uidAtual = user() && user().id;
   const ativa = mesaAtiva();
   const mesas = mesasComTokens(uidAtual).filter(m => !ativa || ativa === SEM_MESA || m.id === ativa);
@@ -76,7 +95,7 @@ function painelTokens() {
   const jog = t.jog.map(j => `<div class="inv-row"><div class="grow"><b>${esc(j.nome)}</b>${bolinhas(t.max, t.max - j.gasto)}</div>
       <button class="btn sm hope" data-act="tkgasta" data-id="${j.id}" ${j.gasto >= t.max ? "disabled" : ""}>Gastar</button><button class="btn sm ghost" data-act="tkvolta" data-id="${j.id}" ${j.gasto ? "" : "disabled"}>Desfazer</button><button class="btn sm ghost danger" data-act="tkdel" data-id="${j.id}" aria-label="Remover">×</button></div>`).join("");
   const resumo = mesas.length ? mesas.map(m => { const fs = fichasDaMesa(m.id); return `${fs.filter(f => { const k = tokensDe(f); return k && k.resta; }).length}/${fs.length}`; }).join(" · ") + " com tokens" : "";
-  return `<details class="track fold" style="margin-top:14px" data-tk ${t.aberto ? "open" : ""}><summary><h3>Tokens de ação <span class="tag">HB</span> <span class="muted small">${resumo}</span></h3></summary>
+  return `<details class="track fold" data-tk ${cheio || t.aberto ? "open" : ""}><summary><h3>Tokens de ação <span class="tag">HB</span> <span class="muted small">${resumo}</span></h3></summary>
     ${mesas.length ? mesas.map(blocoMesa).join("") : `<p class="muted small">Nenhuma mesa sua usa tokens. Ligue em <b>Mesas → (sua mesa) → Homebrews da mesa → Tokens de ação</b>: aí cada jogador gasta no próprio celular e o seu “Reiniciar” devolve os tokens de todos.</p>`}
     <div class="divider"></div>
     <label class="switch"><input type="checkbox" data-ch="tkon" ${t.on ? "checked" : ""}><span class="t"><b>Lista manual (jogadores sem ficha no site)</b><span>Para quem joga só no papel. Fica só com você; não aparece no celular de ninguém.</span></span></label>
@@ -124,17 +143,19 @@ function cartaoRegistro(b) {
     <div class="meta small">${b.origem === "ia" ? "Criada pela IA" : b.origem === "sorteio" ? "Sorteada" : "Manual"}${mesa ? " · " + esc(mesa.nome) : " · sem mesa"}</div>
     ${b.cena ? `<div class="meta small" style="margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(b.cena.replace(/[*_#>]/g, ""))}</div>` : ""}${botaoMover(b)}</a>`;
 }
-function listaRegistros() {
+function listaRegistros(tipo = ui.tipoReg) {
   const q = norm(ui.bq);
-  const l = ordenar(GM.batalhas.filter(x => naMesaAtiva(x) && (!ui.ft || (ui.ft === "cena" ? x.tipo === "cena" : x.tipo !== "cena")) && (!q || norm(x.nome + " " + (x.objetivo || "") + " " + (x.cena || "")).includes(q))));
+  const l = ordenar(GM.batalhas.filter(x => naMesaAtiva(x) && (tipo === "cena" ? x.tipo === "cena" : x.tipo !== "cena") && (!q || norm(x.nome + " " + (x.objetivo || "") + " " + (x.cena || "")).includes(q))));
   return l.length ? `<div class="pcs">${l.map(cartaoRegistro).join("")}</div>` : `<div class="empty"><h3>Nada encontrado</h3><p>Ajuste a busca ou o filtro.</p></div>`;
 }
-function abaBatalhas() {
-  const vis = GM.batalhas.filter(naMesaAtiva), nb = vis.filter(x => x.tipo !== "cena").length, nc = vis.length - nb;
-  return `${antigoAviso()}<div class="acts" style="margin:0 0 14px"><button class="btn hope" data-act="nova">${icon("plus")} Nova batalha</button><a class="btn" href="#/mestre/importar">${icon("sparkle")} Importar da IA</a><a class="btn ghost" href="#/mestre/adversario/novo">Criar adversário</a></div>
-  ${vis.length ? `<div class="search"><span>${icon("search")}</span><input type="search" data-in="bq" data-k="bq" value="${esc(ui.bq)}" placeholder="Buscar por nome (ex.: Sessão 3)…" autocomplete="off"></div>
-    <div class="chips" style="margin:10px 0 14px"><button class="chip${!ui.ft ? " on" : ""}" data-act="ftipo" data-v="">Tudo (${vis.length})</button><button class="chip${ui.ft === "batalha" ? " on" : ""}" data-act="ftipo" data-v="batalha">Batalhas (${nb})</button><button class="chip${ui.ft === "cena" ? " on" : ""}" data-act="ftipo" data-v="cena">Cenas complexas (${nc})</button></div>
+function abaBatalhas(tipo) {
+  ui.tipoReg = tipo;
+  const cena = tipo === "cena", vis = GM.batalhas.filter(x => naMesaAtiva(x) && (cena ? x.tipo === "cena" : x.tipo !== "cena"));
+  return `${antigoAviso()}<div class="acts" style="margin:0 0 14px">${cena ? `<a class="btn hope" href="#/mestre/importar">${icon("sparkle")} Importar cena da IA</a><button class="btn ghost" data-act="aba" data-v="ia">Como pedir uma cena à IA</button>` : `<button class="btn hope" data-act="nova">${icon("plus")} Nova batalha</button><a class="btn" href="#/mestre/importar">${icon("sparkle")} Importar da IA</a><a class="btn ghost" href="#/mestre/adversario/novo">Criar adversário</a>`}</div>
+  ${vis.length ? `<div class="search"><span>${icon("search")}</span><input type="search" data-in="bq" data-k="bq" value="${esc(ui.bq)}" placeholder="${cena ? "Buscar cena…" : "Buscar batalha (ex.: Sessão 3)…"}" autocomplete="off"></div>
+    <div style="height:12px"></div>
     <div id="lreg">${listaRegistros()}</div>`
+    : cena ? `<div class="empty"><h3>Nenhuma cena ${mesaAtiva() ? "nesta mesa" : "ainda"}</h3><p>Cenas complexas (perseguições, rituais, fugas) vêm do seu projeto do Claude: peça uma cena e importe aqui.</p><div class="acts" style="justify-content:center"><a class="btn hope" href="#/mestre/importar">${icon("sparkle")} Importar da IA</a></div></div>`
     : GM.batalhas.length ? `<div class="empty"><h3>Nada nesta mesa ainda</h3><p>Esta mesa não tem batalhas nem cenas. Crie uma, importe da IA ou escolha “Todas” acima e use o botão no canto do cartão para mover algo para ela.</p><div class="acts" style="justify-content:center"><button class="btn hope" data-act="nova">Nova batalha</button><a class="btn" href="#/mestre/importar">${icon("sparkle")} Importar da IA</a></div></div>`
     : `<div class="empty"><h3>Nada preparado ainda</h3><p>Peça ao seu projeto do Claude uma batalha ou uma cena complexa e importe aqui, sorteie uma batalha na aba Geradores ou crie a sua do zero.</p><div class="acts" style="justify-content:center"><a class="btn hope" href="#/mestre/importar">${icon("sparkle")} Importar da IA</a><button class="btn" data-act="nova">Nova batalha</button></div></div>`}`;
 }
@@ -292,7 +313,7 @@ export async function on(a, el, ev) {
   if (a.startsWith("mp-")) { await Mapas.on(a, el); return; }
   if (ui.aba === "mapas" && /^u/.test(a) && Mapas.unidade(a, el)) return;
   switch (a) {
-    case "aba": ui.aba = el.dataset.v; history.replaceState(null, "", "#/mestre?aba=" + ui.aba); if (ui.aba === "batalhas") lerAntigo().then(() => app.render(true)); app.render(true); return;
+    case "aba": ui.aba = el.dataset.v; ui.maisAberto = false; history.replaceState(null, "", "#/mestre?aba=" + ui.aba); if (ui.aba === "batalhas") lerAntigo().then(() => app.render(true)); app.render(true); return;
     case "nova": {
       const mesas = mesasDoMestre(), mp = mesaPadrao();
       const w = openSheet(`<label class="f">Nome<input type="text" id="bn" placeholder="Ex.: Emboscada na ponte"></label><div class="grid2" style="margin-top:10px"><label class="f">Jogadores<input type="number" id="bj" min="1" max="8" value="${(mp && fichasDaMesa(mp).length) ? Math.min(8, fichasDaMesa(mp).length) : 4}"></label><label class="f">Mesa<select id="bm"><option value="">Nenhuma</option>${mesas.map(m => `<option value="${m.id}"${mp === m.id ? " selected" : ""}>${esc(m.nome)}</option>`).join("")}</select></label></div><div class="acts"><button class="btn hope" id="bok">Criar e abrir</button></div>`, { title: "Nova batalha" });
@@ -302,6 +323,7 @@ export async function on(a, el, ev) {
     }
     case "ftipo": ui.ft = el.dataset.v; app.render(true); return;
     case "mesaat": setMesaAtiva(el.dataset.v); app.render(true); return;
+    case "mst-mais": ui.maisAberto = !ui.maisAberto; app.render(true); return;
     case "bmover": ev && ev.preventDefault(); moverRegistro(id); return;
     case "migrar": migrar(); return;
     case "ignorar": GM.migrado = true; salvarGM(); app.render(true); return;
@@ -333,6 +355,7 @@ export async function on(a, el, ev) {
 export function input(k, el) {
   const mod = modulo(location.hash.replace(/^#\/?mestre\/?/, "").split("/"));
   if (mod) return mod.input(k, el);
+  if (k.startsWith("mp-")) { Mapas.input(k, el); return; }
   if (k === "bq") { ui.bq = el.value; const l = document.getElementById("lreg"); if (l) l.innerHTML = listaRegistros(); return; }
   if (k === "q") { ui.q = el.value; atualiza(); }
   if (k === "rc") ui.rc[el.dataset.f] = parseInt(el.value, 10) || 1;
@@ -342,6 +365,7 @@ export function change(k, el) {
   const mod = modulo(location.hash.replace(/^#\/?mestre\/?/, "").split("/"));
   if (mod) return mod.change(k, el);
   if (k.startsWith("mp-")) { Mapas.change(k, el); return; }
+  if (k === "mesaat") { setMesaAtiva(el.value); app.render(true); return; }
   if (Locais.change(k, el)) return;
   if (k === "tkon") { TK().on = el.checked; salvarGM(); app.render(true); return; }
   if (k === "tkmax") { const t = TK(); t.max = Math.min(9, Math.max(1, parseInt(el.value, 10) || 3)); t.jog.forEach(j => (j.gasto = Math.min(j.gasto, t.max))); salvarGM(); app.render(true); return; }
@@ -357,3 +381,5 @@ export function change(k, el) {
 }
 // carrega dados antigos ao abrir o hub
 lerAntigo().then(() => { if (location.hash.startsWith("#/mestre")) app.render(true); });
+// Fecha o menu "Mais" ao clicar fora dele
+document.addEventListener("click", e => { if (ui.maisAberto && !e.target.closest(".mst-mais")) { ui.maisAberto = false; const d = document.querySelector(".mst-mais"); if (d) d.open = false; } });

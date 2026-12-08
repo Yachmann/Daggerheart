@@ -20,7 +20,7 @@ const edQuiet = fn => { fn(B()); salvarGM(); };
 const CONDCLS = { Vulnerável: "vuln", Contido: "restr", Oculto: "hide" };
 const STATUS = { prep: ["Em preparação", ""], ativa: ["Em andamento", "hope"], fim: ["Encerrada", "muted"] };
 
-function painelGrupo(b) {
+export function painelGrupo(b) {
   const mesa = b.mesa && S.mesas.find(m => m.id === b.mesa);
   if (!mesa) return `<p class="muted small" style="margin:0">Vincule uma mesa em “Preparação” para ver as fichas dos jogadores aqui, ao vivo.</p>`;
   const f = fichasDaMesa(mesa.id);

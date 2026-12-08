@@ -45,3 +45,132 @@
 .mapa-img[data-ferr="ver"]{cursor:grab}
 @media (pointer:coarse){ .mapa-img[data-ferr="ver"]{cursor:auto} }
 .mapa-img.rolando{cursor:grabbing !important; user-select:none}
+
+/* ================= Tokens com estilo: classe (moldura), ancestralidade (cores e gema), comunidade (textura) ================= */
+.mtk-aro,.mtk-tex,.mtk-fx{position:absolute; pointer-events:none}
+.mtk-aro{inset:-11cqw; border-radius:50%; display:none; --aw:12cqw;
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - var(--aw)),#000 calc(100% - var(--aw) + 1px)); mask:radial-gradient(farthest-side,transparent calc(100% - var(--aw)),#000 calc(100% - var(--aw) + 1px))}
+.mtk-pc[data-cl] .mtk-aro{display:block; background:conic-gradient(var(--c1),var(--c2),var(--c1))}
+.mtk-pc[data-cl] .mtk-nome{margin-top:12cqw}
+.mtk-tex{inset:0; border-radius:50%; opacity:.4; mix-blend-mode:overlay}
+.mtk-img ~ .mtk-tex{display:none}
+.mtk-fx{inset:0; border-radius:50%}
+/* paleta de cada classe (a mesma das fichas) */
+.mtk[data-cl="Bard"]{--c1:#e06aa6; --c2:#3f86d6} .mtk[data-cl="Druid"]{--c1:#4fae62; --c2:#9670e0} .mtk[data-cl="Guardian"]{--c1:#e47a2c; --c2:#d24c56}
+.mtk[data-cl="Ranger"]{--c1:#79a85f; --c2:#a7b0b8} .mtk[data-cl="Rogue"]{--c1:#6c63c9; --c2:#e06aa6} .mtk[data-cl="Seraph"]{--c1:#f2c14e; --c2:#e47a2c}
+.mtk[data-cl="Sorcerer"]{--c1:#a27cf0; --c2:#5b52b8} .mtk[data-cl="Warrior"]{--c1:#d24c56; --c2:#a7b0b8} .mtk[data-cl="Wizard"]{--c1:#4b8ee0; --c2:#f2c14e}
+.mtk[data-cl="Assassin"]{--c1:#59577a; --c2:#d0485a} .mtk[data-cl="Brawler"]{--c1:#e06a35; --c2:#a7adb6} .mtk[data-cl="Warlock"]{--c1:#8a3fbd; --c2:#35b3a8} .mtk[data-cl="Witch"]{--c1:#74ad5b; --c2:#8a3fbd}
+/* Bardo: melodia girando */
+.mtk[data-cl="Bard"] .mtk-aro{background:repeating-conic-gradient(var(--c1) 0 22deg,var(--c2) 22deg 45deg); animation:mtk-gira 9s linear infinite}
+/* Druida: folha, balançando */
+.mtk[data-cl="Druid"] .mtk-aro{border-radius:70% 12% 70% 12%; animation:mtk-balanca 4s ease-in-out infinite alternate}
+/* Guardião: escudo octogonal, moldura grossa */
+.mtk[data-cl="Guardian"] .mtk-aro{--aw:16cqw; border-radius:0; clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%); background:linear-gradient(135deg,var(--c1),var(--c2) 60%,#fff6 62%,var(--c2) 70%)}
+/* Patrulheiro: trilha tracejada */
+.mtk[data-cl="Ranger"] .mtk-aro{background:repeating-conic-gradient(var(--c1) 0 12deg,transparent 12deg 22deg); animation:mtk-gira 16s linear infinite}
+/* Ladino: losango de lâminas, cintilando */
+.mtk[data-cl="Rogue"] .mtk-aro{border-radius:16%; transform:rotate(45deg) scale(.86); --aw:10cqw; animation:mtk-pisca 3.2s ease-in-out infinite}
+/* Serafim: halo dourado e brilho */
+.mtk[data-cl="Seraph"] .mtk-aro{animation:mtk-halo 2.6s ease-in-out infinite alternate}
+.mtk[data-cl="Seraph"] .mtk-fx::before{content:""; position:absolute; left:18%; right:18%; top:-30cqw; height:16cqw; border-radius:50%; border:4cqw solid #ffe08a; box-shadow:0 0 10cqw #ffd54a; animation:mtk-flutua 2.6s ease-in-out infinite alternate}
+/* Feiticeiro: energia crua pulsando */
+.mtk[data-cl="Sorcerer"] .mtk-aro{animation:mtk-energia 1.8s ease-in-out infinite alternate}
+/* Guerreiro: coroa de pontas */
+.mtk[data-cl="Warrior"] .mtk-aro{inset:-15cqw; --aw:17cqw; border-radius:0; background:conic-gradient(var(--c1),var(--c2),var(--c1));
+  clip-path:polygon(50% 0,58% 12%,72% 4%,74% 19%,89% 15%,84% 30%,98% 34%,88% 46%,100% 56%,86% 63%,93% 78%,78% 79%,76% 94%,63% 87%,50% 100%,37% 87%,24% 94%,22% 79%,7% 78%,14% 63%,0 56%,12% 46%,2% 34%,16% 30%,11% 15%,26% 19%,28% 4%,42% 12%)}
+/* Mago: anel de runas girando ao contrário */
+.mtk[data-cl="Wizard"] .mtk-aro{background:repeating-conic-gradient(var(--c1) 0 6deg,var(--c2) 6deg 9deg,transparent 9deg 15deg); animation:mtk-gira 12s linear infinite reverse}
+/* Assassino: sombra que vai e volta */
+.mtk[data-cl="Assassin"] .mtk-aro{background:conic-gradient(from 90deg,var(--c2),var(--c1) 30%,transparent 50%,var(--c1) 70%,var(--c2)); animation:mtk-gira 5s linear infinite, mtk-pisca 2.4s ease-in-out infinite}
+/* Lutador: moldura grossa com impacto */
+.mtk[data-cl="Brawler"] .mtk-aro{--aw:16cqw; animation:mtk-impacto 2.2s ease-in-out infinite}
+/* Bruxo: dois anéis místicos em sentidos opostos */
+.mtk[data-cl="Warlock"] .mtk-aro{background:repeating-conic-gradient(var(--c1) 0 30deg,var(--c2) 30deg 60deg); animation:mtk-gira 7s linear infinite}
+.mtk[data-cl="Warlock"] .mtk-fx::before{content:""; position:absolute; inset:-20cqw; border-radius:50%; border:3cqw dotted var(--c2); animation:mtk-gira 11s linear infinite reverse}
+/* Feiticeira (Witch): espinhos e folhas balançando */
+.mtk[data-cl="Witch"] .mtk-aro{background:repeating-conic-gradient(var(--c1) 0 14deg,var(--c2) 14deg 18deg); border-radius:46% 54% 50% 50%; animation:mtk-balanca 5s ease-in-out infinite alternate}
+
+/* ancestralidade: cores do disco (sem foto) e da gema */
+.mtk-pc[data-anc] .mtk-disco{background:radial-gradient(circle at 35% 30%,var(--a1),var(--a2))}
+.mtk[data-anc="Clank"]{--a1:#d8b25a; --a2:#6b5326} .mtk[data-anc="Drakona"]{--a1:#ff7a45; --a2:#7a1d12} .mtk[data-anc="Dwarf"]{--a1:#c8925a; --a2:#4e3322}
+.mtk[data-anc="Elf"]{--a1:#bfe8d4; --a2:#2f6b5a} .mtk[data-anc="Faerie"]{--a1:#ff9ad8; --a2:#3fb7c9} .mtk[data-anc="Faun"]{--a1:#c79a6b; --a2:#55402b}
+.mtk[data-anc="Firbolg"]{--a1:#8fbf86; --a2:#3a5a3d} .mtk[data-anc="Fungril"]{--a1:#d9a1c8; --a2:#5a3a52} .mtk[data-anc="Galapa"]{--a1:#8ac27a; --a2:#2e5a3a}
+.mtk[data-anc="Giant"]{--a1:#b8b2a6; --a2:#4c4842} .mtk[data-anc="Goblin"]{--a1:#a9cc5a; --a2:#3e5420} .mtk[data-anc="Halfling"]{--a1:#f0c987; --a2:#8a5a2b}
+.mtk[data-anc="Human"]{--a1:#e8c3a0; --a2:#6a4a3a} .mtk[data-anc="Infernis"]{--a1:#e04a4a; --a2:#2a0c14} .mtk[data-anc="Katari"]{--a1:#f2b84b; --a2:#7a4a12}
+.mtk[data-anc="Orc"]{--a1:#9fb56a; --a2:#3f4a24} .mtk[data-anc="Ribbet"]{--a1:#6fd1b0; --a2:#1f5a52} .mtk[data-anc="Simiah"]{--a1:#d7a46a; --a2:#5e3d22}
+.mtk[data-anc="Aetheris"]{--a1:#e8f0ff; --a2:#6a7fd0} .mtk[data-anc="Earthkin"]{--a1:#b98a5a; --a2:#3f3022} .mtk[data-anc="Emberkin"]{--a1:#ffb04a; --a2:#8a2a10}
+.mtk[data-anc="Skykin"]{--a1:#a6dcff; --a2:#3a6aa8} .mtk[data-anc="Tidekin"]{--a1:#5ad0e0; --a2:#1a4a7a} .mtk[data-anc="Gnome"]{--a1:#ffd27a; --a2:#6a5aa0}
+.mtk-gema{position:absolute; left:-4cqw; bottom:2cqw; width:24cqw; height:24cqw; transform:rotate(45deg); border-radius:4cqw; border:3cqw solid #000;
+  background:linear-gradient(135deg,#fff 0,var(--a1,#ccc) 30%,var(--a2,#555)); box-shadow:0 0 6cqw var(--a1,#ccc); animation:mtk-gema 3s ease-in-out infinite alternate}
+.mtk-cl{position:absolute; right:-6cqw; bottom:-4cqw; width:36cqw; height:36cqw; border-radius:50%; background:conic-gradient(var(--c1,#555),var(--c2,#222),var(--c1,#555)); border:3cqw solid #000; display:flex; align-items:center; justify-content:center; box-sizing:border-box}
+.mtk-cl .emblema{width:72%; height:72%; stroke-width:6}
+
+/* comunidade: textura sutil no disco */
+.mtk[data-com="Highborne"] .mtk-tex{background:repeating-linear-gradient(45deg,#fff 0 2cqw,transparent 2cqw 10cqw),repeating-linear-gradient(-45deg,#fff 0 2cqw,transparent 2cqw 10cqw)}
+.mtk[data-com="Loreborne"] .mtk-tex{background:radial-gradient(#fff 2.5cqw,transparent 3cqw) 0 0/12cqw 12cqw}
+.mtk[data-com="Orderborne"] .mtk-tex{background:linear-gradient(#fff 2cqw,transparent 2cqw) 0 0/14cqw 14cqw,linear-gradient(90deg,#fff 2cqw,transparent 2cqw) 0 0/14cqw 14cqw}
+.mtk[data-com="Ridgeborne"] .mtk-tex{background:repeating-linear-gradient(160deg,transparent 0 6cqw,#fff 6cqw 8cqw,transparent 8cqw 14cqw)}
+.mtk[data-com="Seaborne"] .mtk-tex{background:radial-gradient(circle at 50% 120%,transparent 8cqw,#fff 8cqw 10cqw,transparent 10cqw) 0 0/18cqw 10cqw}
+.mtk[data-com="Slyborne"] .mtk-tex{background:repeating-linear-gradient(120deg,#000 0 3cqw,transparent 3cqw 9cqw); mix-blend-mode:multiply}
+.mtk[data-com="Underborne"] .mtk-tex{background:radial-gradient(circle,transparent 30%,#000 100%); mix-blend-mode:multiply; opacity:.6}
+.mtk[data-com="Wanderborne"] .mtk-tex{background:repeating-radial-gradient(circle,transparent 0 8cqw,#fff 8cqw 9.5cqw)}
+.mtk[data-com="Wildborne"] .mtk-tex{background:radial-gradient(ellipse 10cqw 5cqw,#fff 60%,transparent 62%) 0 0/20cqw 16cqw,radial-gradient(ellipse 5cqw 10cqw,#fff 60%,transparent 62%) 10cqw 8cqw/20cqw 16cqw}
+.mtk[data-com="Duneborne"] .mtk-tex{background:repeating-linear-gradient(170deg,transparent 0 5cqw,#fff 5cqw 6cqw)}
+.mtk[data-com="Freeborne"] .mtk-tex{background:repeating-conic-gradient(#fff 0 6deg,transparent 6deg 30deg)}
+.mtk[data-com="Frostborne"] .mtk-tex{background:conic-gradient(from 0deg,#fff 0 2deg,transparent 2deg 60deg,#fff 60deg 62deg,transparent 62deg 120deg,#fff 120deg 122deg,transparent 122deg 180deg,#fff 180deg 182deg,transparent 182deg 240deg,#fff 240deg 242deg,transparent 242deg 300deg,#fff 300deg 302deg,transparent 302deg)}
+.mtk[data-com="Hearthborne"] .mtk-tex{background:radial-gradient(circle at 50% 100%,#ffb04a,transparent 70%)}
+.mtk[data-com="Reborne"] .mtk-tex{background:repeating-radial-gradient(circle at 30% 30%,transparent 0 5cqw,#fff 5cqw 6cqw)}
+.mtk[data-com="Warborne"] .mtk-tex{background:repeating-linear-gradient(45deg,#000 0 4cqw,transparent 4cqw 12cqw); mix-blend-mode:multiply}
+
+/* adversários: chefes com presença */
+.mtk-adv[data-tipo="Solo"] .mtk-aro{display:block; inset:-13cqw; --aw:10cqw; background:repeating-conic-gradient(#ffc53d 0 10deg,#7a4a00 10deg 20deg); animation:mtk-gira 14s linear infinite}
+.mtk-adv[data-tipo="Leader"] .mtk-aro{display:block; background:conic-gradient(#a66bff,#3a1d6e,#a66bff); animation:mtk-halo-l 2.4s ease-in-out infinite alternate}
+.mtk-adv[data-tipo="Minion"] .mtk-disco{border-width:max(2px,6cqw)}
+.mtk-adv[data-tipo="Horde"] .mtk-fx::before{content:""; position:absolute; inset:-6cqw; border-radius:50%; border:3cqw solid #ff8a3d; animation:mtk-onda 1.8s ease-out infinite}
+.mtk-adv[data-tipo="Skulk"] .mtk-disco{box-shadow:0 0 0 max(1px,3cqw) #000a, 0 0 18cqw 4cqw #000c}
+
+/* condições com efeito próprio */
+.mtk.cd-chamas .mtk-fx{box-shadow:0 0 14cqw 6cqw #ff7a1acc, inset 0 -10cqw 16cqw #ff5a00aa; animation:mtk-chama .35s ease-in-out infinite alternate}
+.mtk.cd-vuln .mtk-fx::after{content:""; position:absolute; inset:-8cqw; border-radius:50%; border:4cqw solid #ff4d4d; animation:mtk-onda 1.3s ease-out infinite}
+.mtk.cd-oculto .mtk-disco{opacity:.6; animation:mtk-pisca 2.6s ease-in-out infinite}
+.mtk.cd-atordoado .mtk-fx::before{content:"✦ ✦ ✦"; position:absolute; left:50%; top:-34cqw; transform:translateX(-50%); color:#ffe066; font:900 18cqw/1 system-ui; white-space:nowrap; text-shadow:0 0 4cqw #000; animation:mtk-tonto 1.6s linear infinite}
+.mtk.cd-contido .mtk-fx::after{content:""; position:absolute; inset:-5cqw; border-radius:50%; border:5cqw dashed #c9ced6; filter:drop-shadow(0 0 2cqw #000)}
+.mtk.cd-dormindo .mtk-disco{filter:brightness(.75) saturate(.7)}
+.mtk.cd-dormindo .mtk-fx::before{content:"z"; position:absolute; right:-6cqw; top:-14cqw; color:#bcd8ff; font:900 26cqw/1 system-ui; text-shadow:0 0 4cqw #000; animation:mtk-zzz 2.2s ease-in infinite}
+.mtk.cd-maldito .mtk-fx{box-shadow:0 0 16cqw 6cqw #6a2f8fcc; animation:mtk-pisca 2s ease-in-out infinite}
+.mtk.cd-feitico .mtk-fx::after{content:""; position:absolute; inset:-9cqw; border-radius:50%; background:conic-gradient(#ff5fa8,transparent 25%,#ff5fa8 50%,transparent 75%,#ff5fa8);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 4cqw),#000 calc(100% - 4cqw + 1px)); mask:radial-gradient(farthest-side,transparent calc(100% - 4cqw),#000 calc(100% - 4cqw + 1px)); animation:mtk-gira 2.5s linear infinite}
+
+/* entrada, seleção e derrota */
+.mtk.novo{animation:mtk-entra .55s cubic-bezier(.2,1.4,.4,1) both}
+.mtk.sel::before{content:""; position:absolute; inset:-20cqw; border-radius:50%; border:max(2px,4cqw) dashed #5fd3ff; animation:mtk-gira 6s linear infinite; pointer-events:none}
+.mtk.sel .mtk-disco{outline:none}
+.mtk.fora .mtk-aro{filter:grayscale(1) brightness(.5); animation:none}
+.mtk.fora .mtk-fx,.mtk.fora .mtk-gema{display:none}
+
+@keyframes mtk-gira{to{transform:rotate(360deg)}}
+@keyframes mtk-balanca{from{transform:rotate(-8deg)}to{transform:rotate(8deg)}}
+@keyframes mtk-pisca{0%,100%{opacity:1}50%{opacity:.55}}
+@keyframes mtk-halo{from{filter:drop-shadow(0 0 2cqw #ffd54a)}to{filter:drop-shadow(0 0 9cqw #ffd54a)}}
+@keyframes mtk-halo-l{from{filter:drop-shadow(0 0 2cqw #a66bff)}to{filter:drop-shadow(0 0 10cqw #a66bff)}}
+@keyframes mtk-flutua{from{transform:translateY(0)}to{transform:translateY(-4cqw)}}
+@keyframes mtk-energia{from{filter:drop-shadow(0 0 2cqw var(--c1)) hue-rotate(0deg)}to{filter:drop-shadow(0 0 12cqw var(--c1)) hue-rotate(35deg)}}
+@keyframes mtk-impacto{0%,80%,100%{transform:scale(1)}88%{transform:scale(1.08)}}
+@keyframes mtk-gema{from{filter:brightness(1)}to{filter:brightness(1.35)}}
+@keyframes mtk-onda{from{transform:scale(.9); opacity:.9}to{transform:scale(1.35); opacity:0}}
+@keyframes mtk-chama{from{box-shadow:0 0 12cqw 5cqw #ff7a1acc, inset 0 -8cqw 14cqw #ff5a00aa}to{box-shadow:0 0 20cqw 8cqw #ffb03acc, inset 0 -12cqw 18cqw #ff7a00cc}}
+@keyframes mtk-tonto{from{transform:translateX(-50%) rotate(0)}to{transform:translateX(-50%) rotate(360deg)}}
+@keyframes mtk-zzz{from{transform:translate(0,0) scale(.6); opacity:0}30%{opacity:1}to{transform:translate(8cqw,-24cqw) scale(1.1); opacity:0}}
+@keyframes mtk-entra{from{transform:translate(-50%,-50%) scale(.2); opacity:0}to{transform:translate(-50%,-50%) scale(1); opacity:1}}
+
+/* camadas do tabuleiro */
+.cm-area{animation:cm-pulsa 2.8s ease-in-out infinite alternate}
+@keyframes cm-pulsa{from{fill-opacity:.14}to{fill-opacity:.3}}
+.cm-regua{animation:cm-marcha .8s linear infinite}
+.cm-anel{animation:cm-marcha 2.4s linear infinite}
+@keyframes cm-marcha{to{stroke-dashoffset:-16}}
+.cm-alvo{animation:mtk-pisca 1s ease-in-out infinite}
+
+@media (prefers-reduced-motion:reduce){
+  .mtk *, .mtk::before, .mtk.novo, .cm-area, .cm-regua, .cm-anel, .cm-alvo{animation:none !important}
+}
