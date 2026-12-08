@@ -170,6 +170,7 @@
 .cm-anel{animation:cm-marcha 2.4s linear infinite}
 @keyframes cm-marcha{to{stroke-dashoffset:-16}}
 .cm-alvo{animation:mtk-pisca 1s ease-in-out infinite}
+.cm-area,.cm-regua,.cm-anel,.cm-alvo{animation-delay:var(--t,0s)}
 
 @media (prefers-reduced-motion:reduce){
   .mtk *, .mtk::before, .mtk.novo, .cm-area, .cm-regua, .cm-anel, .cm-alvo{animation:none !important}

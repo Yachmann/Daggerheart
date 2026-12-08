@@ -61,7 +61,9 @@ export function camadasSvg(e, cols, rows, { mestre = false } = {}) {
     s += `<circle cx="${r2(m.x0)}" cy="${r2(m.y0)}" r=".18" fill="${f.c}"/><circle cx="${r2(m.x1)}" cy="${r2(m.y1)}" r=".22" fill="${f.c}" class="cm-alvo"/>`;
     s += `<text x="${r2(m.x1)}" y="${r2(m.y1 - 0.55)}" class="cm-txt cm-med" fill="${f.c}">${q} ${q === 1 ? "quadrado" : "quadrados"} · ${f.n}</text>`;
   }
-  return s ? `<svg class="cm" viewBox="0 0 ${cols} ${rows}" preserveAspectRatio="none" aria-hidden="true">${s}</svg>` : "";
+  // --t: atraso negativo = tempo atual, para as animações (área pulsando, régua) seguirem do mesmo ponto quando o SVG é refeito.
+  const t = typeof performance !== "undefined" ? Math.round(performance.now()) : 0;
+  return s ? `<svg class="cm" viewBox="0 0 ${cols} ${rows}" preserveAspectRatio="none" aria-hidden="true" style="--t:-${t}ms">${s}</svg>` : "";
 }
 
 // Tokens. mestre: mostra os ocultos (tracejados) e os escondidos pela névoa. revelado(x, y): célula visível no projetor.
@@ -71,10 +73,10 @@ const COND_FX = { "Em Chamas": "chamas", Vulnerável: "vuln", Oculto: "oculto", 
 const vistos = new Set();
 const attr = (k, v) => (v ? ` data-${k}="${esc(v)}"` : "");
 
-export function tokensHtml(e, cols, rows, { mestre = false, revelado = null, sel = null } = {}) {
+function tokenItens(e, cols, rows, { mestre = false, revelado = null, sel = null, arrasto = null } = {}) {
   return e.tok.map(t => {
     const coberto = revelado && t.k !== "pc" && !revelado(t.x, t.y);
-    if (!mestre && (t.oc || coberto)) return "";
+    if (!mestre && (t.oc || coberto)) return null;
     const conds = [...new Set([...(t.cond || []), ...(t.condF || [])])];
     const cor = t.cor || (t.k === "pc" ? CORES[1] : CORES[0]);
     const temCl = t.k === "pc" && t.cl && emblema(t.cl);
@@ -87,11 +89,36 @@ export function tokensHtml(e, cols, rows, { mestre = false, revelado = null, sel
     const pv = mestre && t.pv ? `<span class="mtk-pv" title="PV ${t.pv[1] - t.pv[0]}/${t.pv[1]}"><i style="width:${Math.max(0, (1 - t.pv[0] / t.pv[1]) * 100)}%"></i></span>` : "";
     const novo = !vistos.has(t.i); vistos.add(t.i);
     const fx = conds.map(c => COND_FX[c]).filter(Boolean).map(c => "cd-" + c);
-    const cls = ["mtk", "mtk-" + t.k, t.fora ? "fora" : "", t.foco ? "foco" : "", t.oc ? "oc" : "", coberto ? "coberto" : "", sel === t.i ? "sel" : "", novo ? "novo" : "", ...fx].filter(Boolean).join(" ");
+    const cls = ["mtk", "mtk-" + t.k, t.fora ? "fora" : "", t.foco ? "foco" : "", t.oc ? "oc" : "", coberto ? "coberto" : "", sel === t.i ? "sel" : "", novo ? "novo" : "", arrasto === t.i ? "arrastando" : "", ...fx].filter(Boolean).join(" ");
     const dados = t.k === "pc" ? attr("cl", t.cl) + attr("anc", t.anc) + attr("com", t.com) : attr("tipo", t.tipo);
-    return `<div class="${cls}" data-tk="${esc(t.i)}"${dados} style="left:${(t.x / cols) * 100}%;top:${(t.y / rows) * 100}%;width:${(((t.s || 1) * 0.9) / cols) * 100}%;--tk:${cor}">
-      <span class="mtk-aro"></span><span class="mtk-disco">${miolo}<span class="mtk-tex"></span></span>${num}${selo}${gema}${pips}${pv}<span class="mtk-fx"></span><span class="mtk-nome">${esc(t.n || "")}</span></div>`;
-  }).join("");
+    const pos = `left:${(t.x / cols) * 100}%;top:${(t.y / rows) * 100}%;`;
+    return { i: t.i, pos, html: `<div class="${cls}" data-tk="${esc(t.i)}"${dados} style="POS;width:${(((t.s || 1) * 0.9) / cols) * 100}%;--tk:${cor}">
+      <span class="mtk-aro"></span><span class="mtk-disco">${miolo}<span class="mtk-tex"></span></span>${num}${selo}${gema}${pips}${pv}<span class="mtk-fx"></span><span class="mtk-nome">${esc(t.n || "")}</span></div>` };
+  }).filter(Boolean);
+}
+export function tokensHtml(e, cols, rows, opts = {}) {
+  return tokenItens(e, cols, rows, opts).map(k => k.html.replace("POS;", k.pos)).join("");
+}
+// Atualiza os tokens dentro de el sem recriar os que não mudaram: só a posição anda.
+// Recriar a cada movimento reiniciava as animações (moldura girando, halo…) e o token "tremia" no projetor.
+export function atualizarTokens(el, e, cols, rows, opts = {}) {
+  const itens = tokenItens(e, cols, rows, opts), atuais = new Map();
+  for (const n of [...el.children]) atuais.set(n.dataset.tk, n);
+  let ant = null;
+  for (const k of itens) {
+    let n = atuais.get(k.i);
+    const chave = k.html.replace(/ novo(?=[" ])/, "");
+    if (!n || n._chave !== chave) {
+      const tmp = document.createElement("div"); tmp.innerHTML = k.html.replace("POS;", k.pos);
+      const novo = tmp.firstElementChild; novo._chave = chave;
+      if (n) n.replaceWith(novo); n = novo;
+    } else if (n._pos !== k.pos) n.setAttribute("style", n.getAttribute("style").replace(/^left:[^;]*;top:[^;]*;/, k.pos));
+    n._pos = k.pos;
+    atuais.delete(k.i);
+    if (n.previousElementSibling !== ant || n.parentNode !== el) { if (ant) ant.after(n); else el.prepend(n); }
+    ant = n;
+  }
+  atuais.forEach(n => n.remove());
 }
 
 // Token mais próximo de um ponto (para clicar/arrastar), ou null.

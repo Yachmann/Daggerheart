@@ -6,7 +6,7 @@
 // Tokens digitais, áreas e régua vêm da aba Mapas; aqui também dá para arrastar um token com o mouse (mostra a distância andada).
 // Os controles somem após 3 s sem mexer o mouse. Atalhos: F tela cheia · G grade · setas movem · PgUp/PgDn fase · I inteiro · C calibrar.
 import { ler, gravar, ouvir, desenharNevoa, marcadoresHtml, tela, gravarTela, camera, CM_TOKEN, TELA, reveladoEm } from "./mapa-estado.js";
-import { camadasSvg, tokensHtml, tokenEm, encaixa } from "./mapa-camadas.js";
+import { camadasSvg, atualizarTokens, tokenEm, encaixa } from "./mapa-camadas.js";
 
 const $ = s => document.querySelector(s);
 const q = new URLSearchParams(location.search);
@@ -29,6 +29,8 @@ function anotarTela() {
   if (t.w !== innerWidth || t.h !== innerHeight) gravarTela({ ...t, w: innerWidth, h: innerHeight });
 }
 
+// Só troca o HTML quando mudou (senão as animações dos efeitos recomeçam a cada movimento de token).
+function trocar(el, h, svg = false) { const k = svg ? h.replace(/ style="--t:[^"]*"/, "") : h; if (el._h !== k) { el.innerHTML = h; el._h = k; } }
 // Redesenha tudo a partir do estado compartilhado.
 function aplicar() {
   const e = ler(m.id), f = faseAtual(), [c, l] = m.grade, img = $("#img"), pal = $("#pal"), t = tela();
@@ -43,9 +45,9 @@ function aplicar() {
   } else pal.removeAttribute("style");
   $("#gr").style.backgroundSize = `calc(100% / ${c}) calc(100% / ${l})`;
   desenharNevoa($("#nv"), e, c, l, 1);
-  $("#mk").innerHTML = marcadoresHtml(e, c, l);
-  $("#cm").innerHTML = camadasSvg(e, c, l);
-  $("#tk").innerHTML = tokensHtml(e, c, l, { revelado: reveladoEm(e, c, l) });
+  trocar($("#mk"), marcadoresHtml(e, c, l));
+  trocar($("#cm"), camadasSvg(e, c, l), true);
+  atualizarTokens($("#tk"), e, c, l, { revelado: reveladoEm(e, c, l) });
   document.title = m.nome + " · Projetor";
 }
 function mudar(fn) { const e = ler(m.id); fn(e); gravar(m.id, e); aplicar(); }
