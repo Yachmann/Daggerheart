@@ -18,6 +18,20 @@ from .ruido import Campos
 from . import terreno as T
 
 
+def _normalizar_ponte(e, largura=3.0):
+    """Aceita ponte desenhada como linha (y0 == y1 ou x0 == x1) ou com cantos trocados."""
+    x0, x1 = sorted((e["x0"], e["x1"]))
+    y0, y1 = sorted((e["y0"], e["y1"]))
+    if x1 - x0 >= y1 - y0:
+        if y1 - y0 < 1:
+            cy = (y0 + y1) / 2
+            y0, y1 = cy - largura / 2, cy + largura / 2
+    elif x1 - x0 < 1:
+        cx = (x0 + x1) / 2
+        x0, x1 = cx - largura / 2, cx + largura / 2
+    e.update(x0=x0, y0=y0, x1=x1, y1=y1)
+
+
 def _merge(a, b):
     out = copy.deepcopy(a)
     for k, v in (b or {}).items():
@@ -52,6 +66,8 @@ class Mapa:
                 e2.update(e2.pop("por_fase", {}).get(fid, {}))
                 e2.pop("por_fase", None)
                 e2["_i"] = i
+                if sec == "estruturas" and e2.get("tipo") == "ponte":
+                    _normalizar_ponte(e2)
                 out.append(e2)
             R[sec] = out
         fase = next(f for f in self.spec["fases"] if f["id"] == fid)

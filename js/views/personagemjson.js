@@ -6,6 +6,7 @@ import { deriv } from "../calc.js";
 import { app } from "../main.js";
 import { voltar } from "./common.js";
 import { cardPC } from "./fichas.js";
+import { mesaNoTexto, resolverMesa, opcoesNova, escolherMesa, garantirMesa, ehNova } from "../mesa-ia.js";
 
 let texto = "", itens = [], erroLeitura = "", sel = new Set(), modelo = true, mesa = "";
 
@@ -27,7 +28,8 @@ export function html() {
   ${itens.length ? `<p class="muted" style="margin:14px 0 0">${itens.length} bloco${itens.length > 1 ? "s" : ""}: ${prontos.length} válido${prontos.length === 1 ? "" : "s"}${itens.length - prontos.length ? `, ${itens.length - prontos.length} com erro` : ""}.</p>
     ${itens.map(card).join("")}
     ${prontos.length ? `<label class="switch"><input type="checkbox" data-ch="modelo" ${modelo ? "checked" : ""}><span class="t"><b>Criar como modelo para entregar</b><span>Marca a ficha como modelo; com um personagem só, já abre o envio por link para o jogador.</span></span></label>` : ""}
-    ${prontos.length && mesas.length ? `<label class="f" style="margin-top:8px;max-width:360px">Mesa<select data-ch="mesa"><option value="">Nenhuma (só eu vejo)</option>${mesas.map(m => `<option value="${m.id}"${mesa === m.id ? " selected" : ""}>${esc(m.nome)}</option>`).join("")}</select></label>` : ""}
+    ${prontos.length ? `<label class="f" style="margin-top:8px;max-width:360px">Mesa<select data-ch="mesa"><option value="">Nenhuma (só eu vejo)</option>${mesas.map(m => `<option value="${m.id}"${mesa === m.id ? " selected" : ""}>${esc(m.nome)}</option>`).join("")}${opcoesNova(mesa)}</select></label>
+    ${ehNova(mesa) ? `<p class="muted small" style="margin:4px 0 0">A mesa <b>${esc(mesa.slice(1))}</b> ainda não existe: ela será criada ao salvar.</p>` : ""}` : ""}
     <div class="wiz-foot"><button class="btn" data-act="copiarerros" ${comAviso.some(i => !i.ok) ? "" : "disabled"}>Copiar pedido de correção</button><button class="btn hope" data-act="criar" ${escolhidos.length ? "" : "disabled"}>${icon("sparkle")} Criar ${escolhidos.length > 1 ? escolhidos.length + " personagens" : "selecionado"}</button></div>` : ""}
   <section class="card" style="margin-top:16px"><h3>Como pedir ao Claude</h3>
     <ol class="steps"><li><b>Configure uma vez.</b> Cole as instruções abaixo no projeto do Claude e anexe o catálogo (nomes exatos de classes, cartas, armas e armaduras).</li>
@@ -54,13 +56,19 @@ function card(it) {
 
 function ler() {
   erroLeitura = ""; itens = []; sel = new Set();
-  try { itens = lerPersonagens(texto); itens.forEach(i => { if (i.ok) sel.add(i.indice); }); }
+  try {
+    itens = lerPersonagens(texto); itens.forEach(i => { if (i.ok) sel.add(i.indice); });
+    const pedida = mesaNoTexto(texto); if (pedida) mesa = resolverMesa(pedida) || mesa;
+  }
   catch (e) { erroLeitura = e.message; }
 }
 
-function criar(lista) {
-  const ids = lista.map(i => { const pc = JSON.parse(JSON.stringify(i.pc)); if (modelo) pc.modelo = true; return criarFicha(pc, mesa || null); });
-  texto = ""; itens = []; sel = new Set();
+async function criar(lista) {
+  let id;
+  try { id = await garantirMesa(mesa); }
+  catch (e) { toast("Não consegui criar a mesa: " + (e.message || e)); return; }
+  const ids = lista.map(i => { const pc = JSON.parse(JSON.stringify(i.pc)); if (modelo) pc.modelo = true; return criarFicha(pc, id || null); });
+  texto = ""; itens = []; sel = new Set(); mesa = "";
   toast(ids.length > 1 ? `${ids.length} personagens criados` : "Personagem criado!");
   location.hash = ids.length === 1 ? "#/ficha/" + encodeURIComponent(ids[0]) + (modelo ? "?aba=ajustes&enviar=1" : "") : "#/";
 }
@@ -91,7 +99,7 @@ export function input(k, el) {
 export function change(k, el) {
   if (k === "arq") { const f = el.files[0]; if (!f) return; f.text().then(t => { texto = t; ler(); app.render(true); }); return; }
   if (k === "modelo") modelo = el.checked;
-  if (k === "mesa") mesa = el.value;
+  if (k === "mesa") { const v = escolherMesa(el.value); if (v != null) mesa = v; }
   if (k === "sel") { const i = +el.dataset.i; el.checked ? sel.add(i) : sel.delete(i); }
   app.render(true);
 }

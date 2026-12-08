@@ -520,6 +520,7 @@ export function catalogoMD() {
 }
 export const EXEMPLO_JSON = {
   formato: "daggerheart-batalha", versao: 1,
+  mesa: "Campanha da Ponte de Ferro",
   nome: "Emboscada na Ponte de Ferro",
   cena: "A ponte é estreita e a névoa esconde a outra margem. Bandidos cercaram a carroça do grupo.",
   jogadores: 4, patamar: 1, dificuldade: "padrao",
@@ -575,5 +576,10 @@ Exemplo de cena:
 \`\`\`json
 ${EXEMPLO_CENA ? JSON.stringify(EXEMPLO_CENA, null, 2) : "{}"}
 \`\`\`
+
+## Mesa (obrigatório em todo bloco)
+- Todo bloco JSON (batalha ou cena) leva o campo \`"mesa"\` com o NOME da mesa do site, ex.: \`"mesa": "O Último Trem de Fornalha"\`.
+- **One-shot = mesa própria.** Ao criar uma one-shot, use o nome da one-shot como nome da mesa em TODOS os blocos dela (e nos personagens pré-prontos). O site acha a mesa pelo nome ou a cria sozinho ao importar. Nunca deixe uma one-shot "sem mesa".
+- Campanha: use sempre o nome da mesa da campanha. Se não souber o nome, pergunte antes de gerar.
 `;
 }
