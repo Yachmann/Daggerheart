@@ -31,6 +31,7 @@ export function html(p, q) {
   if (q.aba && ABAS.some(a => a[0] === q.aba)) ui.aba = q.aba;
   if (ui.aba === "mapas") Mapas.query(q);
   if (!user() && sb) { /* funciona local; avisa */ }
+  window.__dhBatMapa = null; // a aba Mapas religa se houver batalha no mapa aberto
   const corpo = { batalhas: abaBatalhas, biblioteca: abaBiblioteca, geradores: abaGeradores, locais: Locais.aba, mapas: Mapas.aba, notas: abaNotas, ia: abaIA }[ui.aba]();
   const st = !sb ? "" : !user() ? `<div class="note info" style="margin-bottom:14px">Sem conta, suas batalhas ficam só neste aparelho. <a href="#/conta">Entre</a> para guardá-las na nuvem e abrir no celular.</div>` : gmStatus.erro === "tabela" ? `<div class="err" style="margin-bottom:14px">As tabelas do mestre ainda não existem no banco: rode o arquivo <code>supabase-fichas.sql</code> (versão nova) no Supabase. Enquanto isso, tudo fica salvo neste aparelho.</div>` : "";
   return `<div class="page-h"><h1>Mestre</h1><div class="sub">Prepare batalhas, crie adversários e conduza a mesa.</div></div>
@@ -333,6 +334,7 @@ export async function on(a, el, ev) {
 export function input(k, el) {
   const mod = modulo(location.hash.replace(/^#\/?mestre\/?/, "").split("/"));
   if (mod) return mod.input(k, el);
+  if (k.startsWith("mp-")) { Mapas.input(k, el); return; }
   if (k === "bq") { ui.bq = el.value; const l = document.getElementById("lreg"); if (l) l.innerHTML = listaRegistros(); return; }
   if (k === "q") { ui.q = el.value; atualiza(); }
   if (k === "rc") ui.rc[el.dataset.f] = parseInt(el.value, 10) || 1;

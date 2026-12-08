@@ -12,7 +12,7 @@ const rotulo = Object.fromEntries(TIPOS_LEMBRETE);
 
 export const registroAtual = () => {
   const m = location.hash.match(/^#\/mestre\/(batalha|cena)\/([^/?]+)/);
-  if (!m) return null;
+  if (!m) return /^#\/mestre(\?|$)/.test(location.hash) && window.__dhBatMapa ? achaBatalha(window.__dhBatMapa) : null; // batalha ligada ao mapa aberto
   const id = decodeURIComponent(m[2]);
   return m[1] === "cena" ? achaCena(id) : achaBatalha(id);
 };
