@@ -100,11 +100,11 @@ function visor(m) {
   const [cols, rows] = m.grade, e = ler(m.id), t = tela();
   const ferr = [...FERRAMENTAS, ...(t && !e.inteiro ? [["cam", "Câmera", "Toque no mapa para escolher o que o projetor mostra"]] : [])];
   const zi = ZOOMS.indexOf(ui.zoom);
-  return `<div class="acts" style="margin:0 0 10px;justify-content:space-between;align-items:center"><button class="btn sm ghost" data-act="mp-voltar">← Todos os mapas</button><span class="muted small">${esc(cmTxt(m))}</span></div>
-  <div class="mq-topo"><div class="grow"><h2 style="margin:0">${esc(m.nome)}</h2>${m.descricao ? `<p class="muted small" style="margin:2px 0 0">${esc(m.descricao)}</p>` : ""}</div>
-    ${seletorEscala(m, e)}
-    <a class="btn hope" href="projetor.html?mapa=${encodeURIComponent(m.id)}&fase=${encodeURIComponent(f.id)}${ui.grade ? "&grade=1" : ""}" target="dh-projetor" title="Abre só o mapa numa janela para arrastar ao projetor (F = tela cheia)">Abrir projetor</a></div>
-  ${m.fases.length > 1 ? `<div class="mq-chips" style="margin:8px 0 0"><span class="muted small">Fase:</span>${m.fases.map(x => `<button class="chip${x.id === f.id ? " on" : ""}" data-act="mp-fase" data-v="${esc(x.id)}">${esc(x.nome)}</button>`).join("")}</div>` : ""}
+  return `<div class="mq-topo"><button class="btn sm ghost" data-act="mp-voltar" title="Voltar à lista de mapas">← Mapas</button>
+    <b class="mq-nome" title="${esc(m.descricao || "")}">${esc(m.nome)}</b>
+    ${m.fases.length > 1 ? `<div class="mq-chips">${m.fases.map(x => `<button class="chip${x.id === f.id ? " on" : ""}" data-act="mp-fase" data-v="${esc(x.id)}">${esc(x.nome)}</button>`).join("")}</div>` : ""}
+    <span class="grow"></span>${seletorEscala(m, e)}
+    <a class="btn sm hope" href="projetor.html?mapa=${encodeURIComponent(m.id)}&fase=${encodeURIComponent(f.id)}${ui.grade ? "&grade=1" : ""}" target="dh-projetor" title="Abre só o mapa numa janela para arrastar ao projetor (F = tela cheia)">Abrir projetor</a></div>
   <div class="mq-wrap"><div class="mq">
     <div class="mapa-vista"><div class="mapa-img" id="mp-palco" data-ferr="${ui.ferr}" style="width:${ui.zoom * 100}%"><img src="${esc(f.imagem)}" alt="${esc(m.nome)}"><div class="marcs"></div><div class="cm-wrap"></div><canvas class="nv"></canvas>${ui.grade ? `<div class="mapa-gr" style="background-size:calc(100% / ${cols}) calc(100% / ${rows})"></div>` : ""}<div class="mtks"></div><div class="sala-dica" hidden></div><div class="cam-dica" hidden></div></div></div>
     <div class="mq-barra" role="toolbar" aria-label="Ferramentas do mapa">
@@ -113,11 +113,7 @@ function visor(m) {
       <button class="mq-bt${ui.grade ? " on" : ""}" data-act="mp-grade" title="Grade, também no projetor (G)" aria-pressed="${ui.grade}">${ic("grade")}<span>Grade</span></button>
     </div>
     ${opcoes(m, e)}${painelToken(m)}
-  </div>${painelBatalha(m, e)}</div>
-  <p class="mq-atalhos">Atalhos: <kbd>Espaço</kbd> segurado move a câmera do projetor · <kbd>R</kbd> segurado (ou botão do meio) arrasta o mapa · <kbd>T</kbd> tokens · <kbd>M</kbd> medir · <kbd>A</kbd> área · <kbd>E</kbd> efeito · <kbd>V</kbd>/<kbd>O</kbd> revelar/ocultar · <kbd>X</kbd> apagar · <kbd>C</kbd> câmera · setas movem o token escolhido (sem token, a câmera) · <kbd>H</kbd> holofote · <kbd>I</kbd> esconde/mostra o token aos jogadores · <kbd>G</kbd> grade · <kbd>+</kbd>/<kbd>−</kbd> zoom · <kbd>Esc</kbd> solta o token. Tecla tocada troca a ferramenta; segurada, vale só enquanto apertada.</p>
-  ${abas(m, e)}
-  <div class="acts"><a class="btn sm" href="${esc(f.imagem)}" download="${esc(m.id)}-${esc(f.id)}.jpg">${icon("copy")} Baixar imagem</a><button class="btn sm ghost" data-act="mp-json" data-id="${esc(m.id)}">Copiar JSON do mapa</button></div>
-  <p class="muted small" style="margin-top:8px">Para imprimir no tamanho real, use os PNG de alta resolução em <code>mapas-hd/${esc(m.id)}/</code> (já com o DPI certo, com e sem grade).</p>`;
+  </div>${painelBatalha(m, e, f)}</div>`;
 }
 
 // Escala do projetor sempre à vista no topo: real (2,5 cm por quadrado) ou mapa inteiro; e o atalho para calibrar.
@@ -156,34 +152,29 @@ function opcoes(m, e) {
   return `<div class="mq-opc"><div class="mq-opc-t">${titulo}</div>${h}</div>`;
 }
 
-// Abas abaixo do mapa: o que não se usa a todo momento.
-function abas(m, e) {
-  const A = [["tokens", `Tokens${e.tok.length ? ` (${e.tok.length})` : ""}`], ["nevoa", `Névoa${e.nevoa.ativa ? " ●" : ""}`], ["projetor", "Projetor"], ["limpar", "Limpar"]];
+// Aba "Mapa" da coluna: tokens avulsos, névoa, projetor, limpeza, arquivos e atalhos.
+function mapaAba(m, e, f) {
   const ch = (act, on, txt, v = "", extra = "") => `<button class="chip${on ? " on" : ""}" data-act="${act}"${v !== "" ? ` data-v="${esc(v)}"` : ""}${extra}>${txt}</button>`;
-  let h = "";
-  if (ui.aba2 === "tokens") {
-    const bs = batalhasRecentes(), cfgV = visualAdv();
-    h = `<div class="mq-rot">Trazer da batalha <span class="muted">(jogadores da mesa vinculada + adversários)</span></div>
-      <div class="mq-chips">${bs.length ? bs.map(b => `<button class="chip" data-act="mp-tk-bat" data-id="${esc(b.id)}">${esc(b.nome || "Batalha")}</button>`).join("") : `<span class="muted small">Nenhuma batalha nesta mesa.</span>`}</div>
-      <div class="mq-rot">Avulso</div><div class="mq-chips">${ch("mp-tk-novo", false, "+ Jogador", "pc")}${ch("mp-tk-novo", false, "+ Adversário", "adv")}</div>
-      <div class="mq-rot">Adversários aparecem como</div><div class="mq-chips">${ch("mp-visual", cfgV === "proprio", "Token próprio", "proprio", ' title="Arte do adversário (automática pela categoria ou a imagem que você escolher)"')}${ch("mp-visual", cfgV === "fisico", "Marcador físico", "fisico", ' title="A figura e o número dos seus marcadores de madeira"')}</div>
-      ${e.tok.length ? `<div class="mq-rot">No mapa (toque para escolher)</div><div class="mq-chips">${e.tok.map(t => `<button class="chip${ui.tokSel === t.i ? " on" : ""}" data-act="mp-tk-sel" data-v="${esc(t.i)}">${bola(t.cor || CORES[0])}${esc(t.n)}${t.fora ? " ✕" : ""}${t.oc ? " (escondido)" : ""}</button>`).join("")}</div>` : ""}`;
-  } else if (ui.aba2 === "nevoa") {
-    const nv = e.nevoa.ativa;
-    h = `<p class="muted small" style="margin:0 0 6px">Esconde partes do mapa dos jogadores; você continua vendo, escurecido. Para pintar, use <b>Revelar</b> e <b>Ocultar</b> na barra do mapa.</p>
-      <div class="mq-chips">${ch("mp-nv", nv, nv ? "Névoa ligada" : "Névoa desligada")}${nv ? ch("mp-tudo", false, "Revelar tudo", 1) + ch("mp-tudo", false, "Esconder tudo", 0) : ""}</div>`;
-  } else if (ui.aba2 === "projetor") {
-    const t = tela(), calibrar = `projetor.html?mapa=${encodeURIComponent(m.id)}&calibrar=1`;
-    if (!t) h = `<p class="muted small" style="margin:0 0 6px"><b>Escala não calibrada:</b> o mapa aparece encaixado na tela e o quadrado muda de tamanho de mapa para mapa.</p><div class="mq-chips"><a class="chip on" href="${calibrar}" target="dh-projetor">Calibrar escala dos tokens</a></div>`;
-    else {
-      const k = camera(e, m, t);
-      h = `<p class="muted small" style="margin:0 0 6px">${e.inteiro ? "<b>Mapa inteiro</b> (fora de escala)." : `<b>Escala real</b> (1 quadrado = 2,5 cm): aparecem ${Math.floor(k.vw)}×${Math.floor(k.vh)} de ${m.grade[0]}×${m.grade[1]} quadrados. Mova com a ferramenta <b>Câmera</b> da barra.`}</p>
-        <div class="mq-chips">${ch("mp-inteiro", !e.inteiro, "Escala real", 0)}${ch("mp-inteiro", e.inteiro, "Mapa inteiro", 1)}${e.inteiro ? "" : ch("mp-centro", false, "Centralizar câmera")}<a class="chip" href="${calibrar}" target="dh-projetor">Recalibrar</a></div>`;
-    }
-  } else {
-    h = `<div class="mq-chips">${ch("mp-med-limpar", false, "Régua", "", e.med ? "" : " disabled")}${ch("mp-area-limpar", false, `Áreas (${e.area.length})`, "", e.area.length ? "" : " disabled")}${ch("mp-limpar", false, `Efeitos (${e.marc.length})`, "", e.marc.length ? "" : " disabled")}${ch("mp-tk-limpar", false, `Todos os tokens (${e.tok.length})`, "", e.tok.length ? "" : " disabled")}</div>`;
-  }
-  return `<section class="card mq-abas"><div class="mq-abas-t" role="tablist">${A.map(([k, n]) => `<button role="tab" aria-selected="${ui.aba2 === k}" class="${ui.aba2 === k ? "on" : ""}" data-act="mp-aba2" data-v="${k}">${n}</button>`).join("")}</div><div class="mq-abas-c">${h}</div></section>`;
+  const bs = batalhasRecentes(), cfgV = visualAdv(), nv = e.nevoa.ativa, t = tela();
+  const k = t && !e.inteiro ? camera(e, m, t) : null;
+  return `${m.descricao ? `<p class="mq-dica" style="margin-top:0">${esc(m.descricao)}</p>` : ""}
+    <div class="mq-rot">Tokens</div>
+    <div class="mq-chips">${ch("mp-tk-novo", false, "+ Jogador", "pc")}${ch("mp-tk-novo", false, "+ Adversário", "adv")}${bs.length ? bs.map(b => ch("mp-tk-bat", false, "Trazer: " + esc(b.nome || "Batalha"), "", ` data-id="${esc(b.id)}"`)).join("") : ""}</div>
+    <div class="mq-rot">Adversários aparecem como</div><div class="mq-chips">${ch("mp-visual", cfgV === "proprio", "Token próprio", "proprio", ' title="Arte do adversário (automática pela categoria ou a imagem que você escolher)"')}${ch("mp-visual", cfgV === "fisico", "Marcador físico", "fisico", ' title="A figura e o número dos seus marcadores de madeira"')}</div>
+    ${e.tok.length ? `<div class="mq-rot">No mapa (${e.tok.length})</div><div class="mq-chips">${e.tok.map(x => `<button class="chip${ui.tokSel === x.i ? " on" : ""}" data-act="mp-tk-sel" data-v="${esc(x.i)}">${bola(x.cor || CORES[0])}${esc(x.n)}${x.fora ? " ✕" : ""}${x.oc ? " (escondido)" : ""}</button>`).join("")}</div>` : ""}
+    <div class="mq-rot">Névoa</div>
+    <div class="mq-chips">${ch("mp-nv", nv, nv ? "Névoa ligada" : "Névoa desligada")}${nv ? ch("mp-tudo", false, "Revelar tudo", 1) + ch("mp-tudo", false, "Esconder tudo", 0) : ""}</div>
+    <p class="mq-dica">Para pintar, use Revelar (V) e Ocultar (O) na barra do mapa.</p>
+    <div class="mq-rot">Projetor</div>
+    <p class="mq-dica">${!t ? "Escala não calibrada: o mapa aparece encaixado na tela." : e.inteiro ? "Mapa inteiro (fora de escala)." : `Escala real: aparecem ${Math.floor(k.vw)}×${Math.floor(k.vh)} de ${m.grade[0]}×${m.grade[1]} quadrados. Mova com Espaço segurado ou a ferramenta Câmera.`}</p>
+    ${k ? `<div class="mq-chips">${ch("mp-centro", false, "Centralizar câmera")}</div>` : ""}
+    <div class="mq-rot">Limpar</div>
+    <div class="mq-chips">${ch("mp-med-limpar", false, "Régua", "", e.med ? "" : " disabled")}${ch("mp-area-limpar", false, `Áreas (${e.area.length})`, "", e.area.length ? "" : " disabled")}${ch("mp-limpar", false, `Efeitos (${e.marc.length})`, "", e.marc.length ? "" : " disabled")}${ch("mp-tk-limpar", false, `Tokens (${e.tok.length})`, "", e.tok.length ? "" : " disabled")}</div>
+    <div class="mq-rot">Arquivos</div>
+    <div class="mq-chips"><a class="chip" href="${esc(f.imagem)}" download="${esc(m.id)}-${esc(f.id)}.jpg">Baixar imagem</a>${ch("mp-json", false, "Copiar JSON", "", ` data-id="${esc(m.id)}"`)}</div>
+    <p class="mq-dica">${esc(cmTxt(m))}. Para imprimir no tamanho real, use os PNG de <code>mapas-hd/${esc(m.id)}/</code>.</p>
+    <div class="mq-rot">Atalhos de teclado</div>
+    <div class="mq-atalhos"><span><kbd>Espaço</kbd> segurado: câmera do projetor</span><span><kbd>R</kbd> segurado ou botão do meio: arrastar o mapa</span><span><kbd>T</kbd> tokens · <kbd>M</kbd> medir · <kbd>A</kbd> área · <kbd>E</kbd> efeito</span><span><kbd>V</kbd> revelar · <kbd>O</kbd> ocultar · <kbd>X</kbd> apagar · <kbd>C</kbd> câmera</span><span>Setas: movem o token escolhido (sem token, a câmera)</span><span><kbd>H</kbd> holofote · <kbd>I</kbd> esconder token · <kbd>G</kbd> grade</span><span><kbd>+</kbd> <kbd>−</kbd> zoom · <kbd>Esc</kbd> solta o token</span><span class="muted">Tecla tocada troca a ferramenta; segurada, vale só enquanto apertada.</span></div>`;
 }
 
 // ---------- mesa ao vivo: névoa de guerra e marcadores ----------
@@ -211,20 +202,21 @@ const tokenDaUnidade = (e, b, u) => e.tok.find(t => t.k === "adv" && t.bat === b
 const STATUS_B = { prep: "Preparação", ativa: "Em andamento", fim: "Encerrada" };
 
 // Coluna ao lado do mapa: a central da batalha (Medo, adversários, notas, grupo), para mestrar sem trocar de página.
-function painelBatalha(m, e) {
+function painelBatalha(m, e, f) {
   const b = batalhaDoMapa(m);
   window.__dhBatMapa = b ? b.id : null; // os Lembretes (botão lateral) passam a valer para esta batalha
   if (!b) {
-    const bs = batalhasRecentes();
-    return `<aside class="mq-bat vazio"><div class="mq-rot" style="margin-top:0">Ligar uma batalha a este mapa</div>
+    const bs = batalhasRecentes(), aba = ui.abaBat === "mapa" ? "mapa" : "adv";
+    const ligar = `<div class="mq-rot" style="margin-top:4px">Ligar uma batalha a este mapa</div>
       <p class="mq-dica">Com a batalha ligada, você controla PV, Estresse, condições, Medo, notas e lembretes daqui, e põe os adversários no mapa.</p>
-      <div class="mq-chips">${bs.length ? bs.map(x => `<button class="chip" data-act="mp-bat-ligar" data-id="${esc(x.id)}">${esc(x.nome || "Batalha")}</button>`).join("") : `<span class="muted small">Nenhuma batalha nesta mesa. Crie uma na aba Batalhas.</span>`}</div></aside>`;
+      <div class="mq-chips">${bs.length ? bs.map(x => `<button class="chip" data-act="mp-bat-ligar" data-id="${esc(x.id)}">${esc(x.nome || "Batalha")}</button>`).join("") : `<span class="muted small">Nenhuma batalha nesta mesa. Crie uma na aba Batalhas.</span>`}</div>`;
+    return `<aside class="mq-bat"><div class="mqb-abas" role="tablist" style="margin-top:-4px">${[["adv", "Batalha"], ["mapa", "Mapa"]].map(([k, n]) => `<button role="tab" class="${aba === k ? "on" : ""}" aria-selected="${aba === k}" data-act="mp-aba-bat" data-v="${k}">${n}</button>`).join("")}</div>${aba === "mapa" ? mapaAba(m, e, f) : ligar}</aside>`;
   }
   const medo = b.medo || 0;
   const pend = (b.lembretes || []).filter(l => !l.feito), obrig = pend.some(l => l.tipo === "obrigatorio");
-  const A = [["adv", `Adversários (${b.unidades.filter(u => u.hp < u.hpMax).length})`], ["notas", `Notas${pend.length ? ` <i class="mqb-n-ct${obrig ? " obrig" : ""}">${pend.length}</i>` : ""}`], ...(b.mesa ? [["grupo", "Grupo"]] : [])];
+  const A = [["adv", `Adversários <i class="mqb-n-ct">${b.unidades.filter(u => u.hp < u.hpMax).length}</i>`], ["notas", `Notas${pend.length ? ` <i class="mqb-n-ct${obrig ? " obrig" : ""}">${pend.length}</i>` : ""}`], ...(b.mesa || EXTRA.tokens ? [["grupo", "Grupo"]] : []), ["mapa", "Mapa"]];
   const aba = A.some(x => x[0] === ui.abaBat) ? ui.abaBat : "adv";
-  const corpo = aba === "notas" ? notasBatalha(b) : aba === "grupo" ? `<div class="mqb-grupo">${painelGrupo(b)}</div>` : listaAdv(m, e, b);
+  const corpo = aba === "notas" ? notasBatalha(b) : aba === "grupo" ? `<div class="mqb-grupo">${b.mesa ? painelGrupo(b) : ""}${EXTRA.tokens ? `<div class="mqb-tok">${EXTRA.tokens()}</div>` : ""}</div>` : aba === "mapa" ? mapaAba(m, e, f) : listaAdv(m, e, b);
   return `<aside class="mq-bat">
     <div class="mqb-h"><div class="grow"><div class="muted small">Batalha ligada · ${STATUS_B[b.status || "prep"]}</div><b>${esc(b.nome || "Batalha")}</b></div>
       <a class="btn sm ghost" href="#/mestre/batalha/${esc(b.id)}" title="Página completa da batalha">Abrir</a><button class="mq-x" data-act="mp-bat-desligar" title="Desligar a batalha deste mapa" aria-label="Desligar">×</button></div>
@@ -530,7 +522,7 @@ function montarPalco() {
     vista.scrollTop = v.ry * vista.scrollHeight - vista.clientHeight / 2;
   };
   if (img.complete) restaurar(); else img.addEventListener("load", restaurar, { once: true });
-  if (ui.rolarPara) { ui.rolarPara = false; const w = el.closest(".mq-wrap"); if (w) scrollTo(scrollX, scrollY + w.getBoundingClientRect().top - 64); } // mapa ocupa a tela ao abrir
+  if (ui.rolarPara) { ui.rolarPara = false; scrollTo(0, 0); } // tela de batalha começa no topo
   vista.addEventListener("scroll", () => {
     if (!vista.scrollWidth) return;
     ui.vs = { id: m.id, rx: (vista.scrollLeft + vista.clientWidth / 2) / vista.scrollWidth, ry: (vista.scrollTop + vista.clientHeight / 2) / vista.scrollHeight };
@@ -649,7 +641,10 @@ function gerar() {
     <p class="muted small" style="margin:10px 0 0">Esta conferência é rápida. A validação completa (tipos de objeto, campos, coordenadas) roda no gerador e explica cada erro em português.</p></section>`;
 }
 
-export function aba() {
+let EXTRA = {}; // vindo do Mestre: { tokens: () => html do painel de tokens de ação }
+export const aberto = () => !!(ui.sel && ui.idx && achar(ui.sel));
+export function aba(extra = {}) {
+  EXTRA = extra;
   window.__dhBatMapa = null;
   carregar();
   if (!ui.idx) return `<div class="loading"><div class="spin"></div></div>`;
