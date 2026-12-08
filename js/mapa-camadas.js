@@ -38,8 +38,8 @@ export function camadasSvg(e, cols, rows, { mestre = false } = {}) {
   let s = "";
   for (const a of e.area) {
     const c = a.cor || CORES[0];
-    if (a.f === "ret") s += `<rect x="${r2(Math.min(a.x0, a.x1))}" y="${r2(Math.min(a.y0, a.y1))}" width="${r2(Math.abs(a.x1 - a.x0))}" height="${r2(Math.abs(a.y1 - a.y0))}" fill="${c}" fill-opacity=".22" stroke="${c}" stroke-width="3" vector-effect="non-scaling-stroke"/>`;
-    else s += `<circle cx="${r2(a.x)}" cy="${r2(a.y)}" r="${r2(a.r)}" fill="${c}" fill-opacity=".22" stroke="${c}" stroke-width="3" vector-effect="non-scaling-stroke"/>`;
+    if (a.f === "ret") s += `<rect x="${r2(Math.min(a.x0, a.x1))}" y="${r2(Math.min(a.y0, a.y1))}" width="${r2(Math.abs(a.x1 - a.x0))}" height="${r2(Math.abs(a.y1 - a.y0))}" fill="${c}" fill-opacity=".22" stroke="${c}" stroke-width="3" vector-effect="non-scaling-stroke" class="cm-area"/>`;
+    else s += `<circle cx="${r2(a.x)}" cy="${r2(a.y)}" r="${r2(a.r)}" fill="${c}" fill-opacity=".22" stroke="${c}" stroke-width="3" vector-effect="non-scaling-stroke" class="cm-area"/>`;
     if (a.t) {
       const [tx, ty] = a.f === "ret" ? [(a.x0 + a.x1) / 2, Math.min(a.y0, a.y1) + 0.75] : [a.x, a.y - a.r + 0.75];
       s += `<text x="${r2(tx)}" y="${r2(ty)}" class="cm-txt">${esc(a.t)}</text>`;
@@ -49,7 +49,7 @@ export function camadasSvg(e, cols, rows, { mestre = false } = {}) {
   if (alvo && (mestre || !alvo.oc)) {
     const raio = q => q + 0.5 + ((alvo.s || 1) - 1) / 2;
     [...ALCANCES].slice(0, 4).reverse().forEach(a => {
-      s += `<circle cx="${r2(alvo.x)}" cy="${r2(alvo.y)}" r="${r2(raio(a.q))}" fill="${a.c}" fill-opacity=".07" stroke="${a.c}" stroke-width="2" stroke-dasharray="7 5" vector-effect="non-scaling-stroke"/>`;
+      s += `<circle cx="${r2(alvo.x)}" cy="${r2(alvo.y)}" r="${r2(raio(a.q))}" fill="${a.c}" fill-opacity=".07" stroke="${a.c}" stroke-width="2" stroke-dasharray="7 5" vector-effect="non-scaling-stroke" class="cm-anel"/>`;
       s += `<text x="${r2(alvo.x)}" y="${r2(alvo.y - raio(a.q) + 0.55)}" class="cm-txt cm-alc" fill="${a.c}">${a.n}</text>`;
     });
   }
@@ -57,28 +57,40 @@ export function camadasSvg(e, cols, rows, { mestre = false } = {}) {
   if (m) {
     const q = distancia({ x: m.x0, y: m.y0, s: m.s0 }, { x: m.x1, y: m.y1, s: m.s1 }), f = faixa(q);
     s += `<line x1="${r2(m.x0)}" y1="${r2(m.y0)}" x2="${r2(m.x1)}" y2="${r2(m.y1)}" stroke="#000" stroke-opacity=".55" stroke-width="7" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
-    s += `<line x1="${r2(m.x0)}" y1="${r2(m.y0)}" x2="${r2(m.x1)}" y2="${r2(m.y1)}" stroke="${f.c}" stroke-width="3.5" stroke-dasharray="10 6" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
-    s += `<circle cx="${r2(m.x0)}" cy="${r2(m.y0)}" r=".18" fill="${f.c}"/><circle cx="${r2(m.x1)}" cy="${r2(m.y1)}" r=".22" fill="${f.c}"/>`;
+    s += `<line x1="${r2(m.x0)}" y1="${r2(m.y0)}" x2="${r2(m.x1)}" y2="${r2(m.y1)}" stroke="${f.c}" stroke-width="3.5" stroke-dasharray="10 6" stroke-linecap="round" vector-effect="non-scaling-stroke" class="cm-regua"/>`;
+    s += `<circle cx="${r2(m.x0)}" cy="${r2(m.y0)}" r=".18" fill="${f.c}"/><circle cx="${r2(m.x1)}" cy="${r2(m.y1)}" r=".22" fill="${f.c}" class="cm-alvo"/>`;
     s += `<text x="${r2(m.x1)}" y="${r2(m.y1 - 0.55)}" class="cm-txt cm-med" fill="${f.c}">${q} ${q === 1 ? "quadrado" : "quadrados"} · ${f.n}</text>`;
   }
   return s ? `<svg class="cm" viewBox="0 0 ${cols} ${rows}" preserveAspectRatio="none" aria-hidden="true">${s}</svg>` : "";
 }
 
 // Tokens. mestre: mostra os ocultos (tracejados) e os escondidos pela névoa. revelado(x, y): célula visível no projetor.
+// Condições com efeito visual próprio no token (classe CSS cd-*).
+const COND_FX = { "Em Chamas": "chamas", Vulnerável: "vuln", Oculto: "oculto", Atordoado: "atordoado", Contido: "contido", Adormecido: "dormindo", Amaldiçoado: "maldito", Enfeitiçado: "feitico" };
+// Tokens que já apareceram nesta janela: os novos entram com animação, os outros não piscam a cada redesenho.
+const vistos = new Set();
+const attr = (k, v) => (v ? ` data-${k}="${esc(v)}"` : "");
+
 export function tokensHtml(e, cols, rows, { mestre = false, revelado = null, sel = null } = {}) {
   return e.tok.map(t => {
     const coberto = revelado && t.k !== "pc" && !revelado(t.x, t.y);
     if (!mestre && (t.oc || coberto)) return "";
     const conds = [...new Set([...(t.cond || []), ...(t.condF || [])])];
     const cor = t.cor || (t.k === "pc" ? CORES[1] : CORES[0]);
+    const temCl = t.k === "pc" && t.cl && emblema(t.cl);
     const miolo = t.img ? `<span class="mtk-img" style="background-image:url('${esc(t.img)}')"></span>`
-      : t.cl && emblema(t.cl) ? emblema(t.cl) : `<span class="mtk-ab">${esc(t.ab || (t.n || "?").slice(0, 2))}</span>`;
-    const num = t.img && t.ab ? `<span class="mtk-num">${esc(t.ab)}</span>` : "";
+      : temCl ? emblema(t.cl) : `<span class="mtk-ab">${esc(t.ab || (t.n || "?").slice(0, 2))}</span>`;
+    const num = t.img && t.ab && t.k !== "pc" ? `<span class="mtk-num">${esc(t.ab)}</span>` : "";
+    const selo = t.img && temCl ? `<span class="mtk-cl">${emblema(t.cl)}</span>` : "";
+    const gema = t.k === "pc" && t.anc ? `<span class="mtk-gema" title="${esc(t.anc)}"></span>` : "";
     const pips = conds.length ? `<span class="mtk-cond">${conds.slice(0, 4).map(c => `<i style="background:${corCond(c)}" title="${esc(c)}">${esc(c[0])}</i>`).join("")}</span>` : "";
     const pv = mestre && t.pv ? `<span class="mtk-pv" title="PV ${t.pv[1] - t.pv[0]}/${t.pv[1]}"><i style="width:${Math.max(0, (1 - t.pv[0] / t.pv[1]) * 100)}%"></i></span>` : "";
-    const cls = ["mtk", "mtk-" + t.k, t.fora ? "fora" : "", t.foco ? "foco" : "", t.oc ? "oc" : "", coberto ? "coberto" : "", sel === t.i ? "sel" : ""].filter(Boolean).join(" ");
-    return `<div class="${cls}" data-tk="${esc(t.i)}" style="left:${(t.x / cols) * 100}%;top:${(t.y / rows) * 100}%;width:${(((t.s || 1) * 0.9) / cols) * 100}%;--tk:${cor}">
-      <span class="mtk-disco">${miolo}</span>${num}${pips}${pv}<span class="mtk-nome">${esc(t.n || "")}</span></div>`;
+    const novo = !vistos.has(t.i); vistos.add(t.i);
+    const fx = conds.map(c => COND_FX[c]).filter(Boolean).map(c => "cd-" + c);
+    const cls = ["mtk", "mtk-" + t.k, t.fora ? "fora" : "", t.foco ? "foco" : "", t.oc ? "oc" : "", coberto ? "coberto" : "", sel === t.i ? "sel" : "", novo ? "novo" : "", ...fx].filter(Boolean).join(" ");
+    const dados = t.k === "pc" ? attr("cl", t.cl) + attr("anc", t.anc) + attr("com", t.com) : attr("tipo", t.tipo);
+    return `<div class="${cls}" data-tk="${esc(t.i)}"${dados} style="left:${(t.x / cols) * 100}%;top:${(t.y / rows) * 100}%;width:${(((t.s || 1) * 0.9) / cols) * 100}%;--tk:${cor}">
+      <span class="mtk-aro"></span><span class="mtk-disco">${miolo}<span class="mtk-tex"></span></span>${num}${selo}${gema}${pips}${pv}<span class="mtk-fx"></span><span class="mtk-nome">${esc(t.n || "")}</span></div>`;
   }).join("");
 }
 

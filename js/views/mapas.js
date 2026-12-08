@@ -335,11 +335,14 @@ function sincronizar(m) {
       const fora = v.hp >= v.hpMax;
       if (fora !== !!t.fora || !igual(t.cond, v.cond) || v.name !== t.n) { t.fora = fora; t.cond = [...(v.cond || [])]; t.n = v.name; mudou = true; }
       if (!t.pv || t.pv[0] !== v.hp || t.pv[1] !== v.hpMax) { t.pv = [v.hp, v.hpMax]; mudou = true; }
+      if ((v.type || "") !== (t.tipo || "")) { t.tipo = v.type || ""; mudou = true; }
     } else {
       const c = (v.data && v.data.st && v.data.st.cond) || [];
       if (!igual(t.condF, c)) { t.condF = [...c]; mudou = true; }
       const av = (v.data && v.data.avatar) || "";
       if (av !== (t.img || "")) { t.img = av; mudou = true; }
+      const o = origemPc(v.data || {});
+      if (o.cl !== (t.cl || "") || o.anc !== (t.anc || "") || o.com !== (t.com || "")) { Object.assign(t, o); mudou = true; }
     }
   }
   if (mudou) gravar(m.id, e);
@@ -367,7 +370,10 @@ function casasLivres(e, m, cx, cy, tams) {
   return out;
 }
 const centroVista = (e, m) => { const t = tela(); if (t && !e.inteiro) { const k = camera(e, m, t); return [k.x, k.y]; } return [m.grade[0] / 2, m.grade[1] / 2]; };
-const tokenPc = (f, i) => { const pc = f.data || {}; return { i: uid(), k: "pc", ref: f.id, n: pc.nome || f.nome || "Jogador", ab: iniciais(pc.nome || f.nome), cl: pc.classe || "", img: pc.avatar || "", cor: HEX.test(pc.cor || "") ? pc.cor : CORES[(i + 1) % CORES.length], s: 1, cond: [] }; };
+// Ancestralidade principal (na mista, a primeira escolhida) e comunidade: dão cor, gema e textura ao token.
+const ancDe = pc => { const a = pc.anc || {}; return a.tipo === "mista" ? ((a.f || [])[0] || {}).anc || a.id || "" : a.id || ""; };
+const origemPc = pc => ({ cl: pc.classe || "", anc: ancDe(pc), com: pc.comunidade || "" });
+const tokenPc = (f, i) => { const pc = f.data || {}; return { i: uid(), k: "pc", ref: f.id, n: pc.nome || f.nome || "Jogador", ab: iniciais(pc.nome || f.nome), ...origemPc(pc), img: pc.avatar || "", cor: HEX.test(pc.cor || "") ? pc.cor : CORES[(i + 1) % CORES.length], s: 1, cond: [] }; };
 // Visual dos adversários: "proprio" (imagem escolhida ou arte automática pela categoria) ou "fisico" (figura do marcador de madeira).
 const visualAdv = () => (GM.tokVisual === "fisico" ? "fisico" : "proprio");
 const refAdv = t => t.adv || t.n || "";
@@ -377,7 +383,7 @@ function imagemAdv(t, mk) {
   return avatarAdv(t) || tokenArte((achaAdv(refAdv(t)) || {}).cat || "");
 }
 const tokenAdv = (b, u) => {
-  const t = { i: uid(), k: "adv", ref: u.id, bat: b.id, adv: u.ref, n: u.name, ab: mkValido(u.mk) ? String(u.mk.n) : String(u.num || ""), cor: COR_TIPO[u.type] || CORES[0], s: u.type === "Solo" ? 2 : 1, cond: [...(u.cond || [])], fora: u.hp >= u.hpMax };
+  const t = { i: uid(), k: "adv", tipo: u.type || "", ref: u.id, bat: b.id, adv: u.ref, n: u.name, ab: mkValido(u.mk) ? String(u.mk.n) : String(u.num || ""), cor: COR_TIPO[u.type] || CORES[0], s: u.type === "Solo" ? 2 : 1, cond: [...(u.cond || [])], fora: u.hp >= u.hpMax };
   t.img = imagemAdv(t, u.mk);
   return t;
 };

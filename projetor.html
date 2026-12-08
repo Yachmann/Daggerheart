@@ -32,6 +32,8 @@
   .cal-bts button.on{background:#eee;color:#111}
   .cal-bts span{min-width:150px;font-variant-numeric:tabular-nums}
   .cal-dica{font-size:13px;opacity:.6 !important}
+  /* vinheta: bordas da projeção escurecem de leve, clima de mesa */
+  body::after{content:"";position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 14vmin 4vmin #000b;z-index:2}
   #msg{position:fixed;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:18px}
 </style>
 </head>
