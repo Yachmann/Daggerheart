@@ -283,6 +283,7 @@ ${JSON.stringify(EXEMPLO_PERSONAGEM, null, 2)}
 ## Campos
 - Obrigatórios: nome, classe, subclasse, ancestralidade, comunidade, experiencias (2), cartas (2).
 - Opcionais: pronomes, atributos, arma_primaria, arma_secundaria (ou "" para nenhuma), armadura, pocao ("vida" ou "vigor"; padrão vida), item_classe (uma das opções da classe), aparencia, historia, notas, perguntas (respostas às perguntas de história da classe, em ordem), conexoes (respostas às conexões), inventario (lista de texto ou {"nome","qtd"}), ouro ({"punhados","bolsas","baus"}; padrão 1 punhado).
+- **mesa:** nome da mesa do site onde as fichas entram. Numa one-shot, é o nome da one-shot (o mesmo usado nas batalhas e cenas dela); o site acha a mesa pelo nome ou a cria ao importar. Com vários personagens, basta em um deles ou no objeto {"mesa": "…", "personagens": [ … ]}.
 - Entregue o JSON válido (aspas duplas, sem comentários), dentro de um bloco de código.
 `;
 }

@@ -1,0 +1,395 @@
+{
+  "formato": "daggerheart-mapa",
+  "versao": 1,
+  "nome": "One-shot Fornalha · O Expresso em Fuga",
+  "descricao": "A Velha Tereza em movimento na encosta: locomotiva, tênder, vagão de passageiros, vagão de prata e vagão de carga, com a montanha em chamas atrás.",
+  "grade": [
+    46,
+    14
+  ],
+  "bioma": "vulcanico",
+  "seed": 2207,
+  "detalhes": "normal",
+  "luz": {
+    "clima": "entardecer",
+    "escuridao": 0.25
+  },
+  "regioes": [
+    {
+      "material": "cinzas",
+      "forma": "retangulo",
+      "x0": 0,
+      "y0": 0,
+      "x1": 46,
+      "y1": 4,
+      "borda": "organica",
+      "irregularidade": 1.5
+    },
+    {
+      "material": "cascalho",
+      "forma": "retangulo",
+      "x0": 0,
+      "y0": 4.5,
+      "x1": 46,
+      "y1": 9.5,
+      "borda": "reta"
+    },
+    {
+      "material": "lava",
+      "forma": "poligono",
+      "pontos": [
+        [
+          0,
+          10.5
+        ],
+        [
+          6,
+          11.2
+        ],
+        [
+          9,
+          14
+        ],
+        [
+          0,
+          14
+        ]
+      ],
+      "borda": "rochosa",
+      "pedras_na_borda": 5
+    }
+  ],
+  "linhas": [
+    {
+      "tipo": "trilho",
+      "pontos": [
+        [
+          0,
+          7
+        ],
+        [
+          46,
+          7
+        ]
+      ]
+    }
+  ],
+  "estruturas": [
+    {
+      "tipo": "sala",
+      "x0": 2,
+      "y0": 5.2,
+      "x1": 10,
+      "y1": 8.8,
+      "piso": "palha",
+      "ambiente": "celeiro",
+      "recheio": "normal"
+    },
+    {
+      "tipo": "porta",
+      "x": 10,
+      "y": 7,
+      "orientacao": "v",
+      "estilo": "aberta"
+    },
+    {
+      "tipo": "sala",
+      "x0": 11,
+      "y0": 5.2,
+      "x1": 19,
+      "y1": 8.8,
+      "piso": "madeira"
+    },
+    {
+      "tipo": "porta",
+      "x": 11,
+      "y": 7,
+      "orientacao": "v",
+      "estilo": "aberta"
+    },
+    {
+      "tipo": "porta",
+      "x": 19,
+      "y": 7,
+      "orientacao": "v",
+      "estilo": "grade"
+    },
+    {
+      "tipo": "sala",
+      "x0": 20,
+      "y0": 5.2,
+      "x1": 30,
+      "y1": 8.8,
+      "piso": "madeira"
+    },
+    {
+      "tipo": "porta",
+      "x": 20,
+      "y": 7,
+      "orientacao": "v",
+      "estilo": "aberta"
+    },
+    {
+      "tipo": "porta",
+      "x": 30,
+      "y": 7,
+      "orientacao": "v",
+      "estilo": "aberta"
+    },
+    {
+      "tipo": "janela",
+      "x": 23,
+      "y": 5.2,
+      "orientacao": "h",
+      "estilo": "aberta"
+    },
+    {
+      "tipo": "janela",
+      "x": 27,
+      "y": 5.2,
+      "orientacao": "h",
+      "estilo": "aberta"
+    },
+    {
+      "tipo": "janela",
+      "x": 25,
+      "y": 8.8,
+      "orientacao": "h",
+      "estilo": "aberta"
+    },
+    {
+      "tipo": "sala",
+      "x0": 31,
+      "y0": 5.2,
+      "x1": 35,
+      "y1": 8.8,
+      "piso": "carvao"
+    },
+    {
+      "tipo": "porta",
+      "x": 31,
+      "y": 7,
+      "orientacao": "v",
+      "estilo": "aberta"
+    },
+    {
+      "tipo": "porta",
+      "x": 35,
+      "y": 7,
+      "orientacao": "v",
+      "estilo": "aberta"
+    },
+    {
+      "tipo": "sala",
+      "x0": 36,
+      "y0": 5.2,
+      "x1": 44,
+      "y1": 8.8,
+      "piso": "pedra"
+    },
+    {
+      "tipo": "porta",
+      "x": 36,
+      "y": 7,
+      "orientacao": "v",
+      "estilo": "aberta"
+    }
+  ],
+  "objetos": [
+    {
+      "tipo": "feno",
+      "x": 4,
+      "y": 6.2,
+      "r": 0.6
+    },
+    {
+      "tipo": "feno",
+      "x": 5.3,
+      "y": 7.9,
+      "r": 0.5
+    },
+    {
+      "tipo": "cavalo",
+      "x": 7.5,
+      "y": 7,
+      "rot": 90
+    },
+    {
+      "tipo": "cocho",
+      "x": 3.2,
+      "y": 7.9,
+      "rot": 90,
+      "larg": 1.2
+    },
+    {
+      "tipo": "caixote",
+      "x": 12.5,
+      "y": 6.2
+    },
+    {
+      "tipo": "caixote",
+      "x": 13.4,
+      "y": 6.3,
+      "rot": 20
+    },
+    {
+      "tipo": "bau",
+      "x": 15.5,
+      "y": 7.9
+    },
+    {
+      "tipo": "minerio",
+      "x": 17.2,
+      "y": 6.5,
+      "r": 0.6,
+      "cor": [
+        200,
+        205,
+        215
+      ]
+    },
+    {
+      "tipo": "sacos",
+      "x": 13,
+      "y": 7.9,
+      "r": 0.5
+    },
+    {
+      "tipo": "fileira",
+      "item": "banco",
+      "x0": 21.8,
+      "y0": 6,
+      "x1": 28.5,
+      "y1": 6,
+      "passo": 2.2,
+      "opcoes": {
+        "comp": 1.4
+      }
+    },
+    {
+      "tipo": "fileira",
+      "item": "banco",
+      "x0": 21.8,
+      "y0": 8,
+      "x1": 28.5,
+      "y1": 8,
+      "passo": 2.2,
+      "opcoes": {
+        "comp": 1.4
+      }
+    },
+    {
+      "tipo": "minerio",
+      "x": 33,
+      "y": 7,
+      "r": 0.9,
+      "cor": [
+        40,
+        40,
+        40
+      ]
+    },
+    {
+      "tipo": "forno",
+      "x": 40.5,
+      "y": 7,
+      "rot": 90,
+      "estilo": "fundicao"
+    },
+    {
+      "tipo": "engrenagem",
+      "x": 38,
+      "y": 6.2,
+      "r": 0.6
+    },
+    {
+      "tipo": "alavanca",
+      "x": 42.8,
+      "y": 6.2
+    },
+    {
+      "tipo": "alavanca",
+      "x": 42.8,
+      "y": 7.9
+    },
+    {
+      "tipo": "fumaca",
+      "x": 42,
+      "y": 3,
+      "r": 2.2
+    },
+    {
+      "tipo": "fumaca",
+      "x": 36,
+      "y": 2,
+      "r": 1.6
+    },
+    {
+      "tipo": "cavalo",
+      "x": 15,
+      "y": 11,
+      "rot": 90,
+      "sela": true
+    },
+    {
+      "tipo": "cavalo",
+      "x": 23,
+      "y": 11.5,
+      "rot": 90,
+      "sela": true
+    },
+    {
+      "tipo": "cavalo",
+      "x": 8,
+      "y": 2.5,
+      "rot": 90,
+      "sela": true
+    },
+    {
+      "tipo": "fogo",
+      "x": 1.5,
+      "y": 2,
+      "r": 1.2
+    },
+    {
+      "tipo": "fumaca",
+      "x": 2,
+      "y": 1,
+      "r": 2
+    },
+    {
+      "tipo": "espalhar",
+      "item": "rochedo",
+      "quantidade": 6,
+      "forma": "retangulo",
+      "x0": 4,
+      "y0": 10.5,
+      "x1": 46,
+      "y1": 14,
+      "distancia_min": 4,
+      "r_min": 0.6,
+      "r_max": 1.1
+    },
+    {
+      "tipo": "espalhar",
+      "item": "arvore_morta",
+      "quantidade": 4,
+      "forma": "retangulo",
+      "x0": 12,
+      "y0": 0,
+      "x1": 46,
+      "y1": 3.5,
+      "distancia_min": 6,
+      "r_min": 1,
+      "r_max": 1.4
+    }
+  ],
+  "px_por_quadrado": 100,
+  "cm_por_quadrado": 2.5,
+  "fases": [
+    {
+      "id": "1",
+      "nome": "Principal"
+    }
+  ]
+}

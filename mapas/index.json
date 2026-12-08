@@ -349,6 +349,51 @@
       "thumb": "mapas/sessao-10-maelis-nove-anos/thumb.jpg",
       "spec": "mapas/sessao-10-maelis-nove-anos/spec.json",
       "criado": "2026-11-26 13:30"
+    },
+    {
+      "id": "one-shot-fornalha-o-expresso-em-fuga",
+      "nome": "One-shot Fornalha · O Expresso em Fuga",
+      "descricao": "A Velha Tereza em movimento na encosta: locomotiva, tênder, vagão de passageiros, vagão de prata e vagão de carga, com a montanha em chamas atrás.",
+      "grade": [
+        46,
+        14
+      ],
+      "cm_por_quadrado": 2.5,
+      "fases": [
+        {
+          "id": "1",
+          "nome": "Principal",
+          "imagem": "mapas/one-shot-fornalha-o-expresso-em-fuga/1.jpg"
+        }
+      ],
+      "thumb": "mapas/one-shot-fornalha-o-expresso-em-fuga/thumb.jpg",
+      "spec": "mapas/one-shot-fornalha-o-expresso-em-fuga/spec.json",
+      "criado": "2026-12-08 18:30"
+    },
+    {
+      "id": "one-shot-fornalha-a-ponte-do-desfiladeiro",
+      "nome": "One-shot Fornalha · A Ponte do Desfiladeiro",
+      "descricao": "Ponte de ferro sobre um desfiladeiro com fogo no fundo; o trem parado no meio dela. Fase 2: as vigas atrás do trem caíram.",
+      "grade": [
+        32,
+        18
+      ],
+      "cm_por_quadrado": 2.5,
+      "fases": [
+        {
+          "id": "1",
+          "nome": "A ponte inteira",
+          "imagem": "mapas/one-shot-fornalha-a-ponte-do-desfiladeiro/1.jpg"
+        },
+        {
+          "id": "2",
+          "nome": "A ponte cede",
+          "imagem": "mapas/one-shot-fornalha-a-ponte-do-desfiladeiro/2.jpg"
+        }
+      ],
+      "thumb": "mapas/one-shot-fornalha-a-ponte-do-desfiladeiro/thumb.jpg",
+      "spec": "mapas/one-shot-fornalha-a-ponte-do-desfiladeiro/spec.json",
+      "criado": "2026-12-08 18:31"
     }
   ]
 }

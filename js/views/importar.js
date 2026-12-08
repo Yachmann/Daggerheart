@@ -6,6 +6,7 @@ import { S, user } from "../store.js";
 import { app } from "../main.js";
 import { statBlock, barraOrc, tipoTag } from "./mestre-ui.js";
 import { voltar } from "./common.js";
+import { mesaNoTexto, resolverMesa, opcoesNova, escolherMesa, garantirMesa, ehNova } from "../mesa-ia.js";
 
 let texto = "", itens = [], erroLeitura = "", salvarNovos = true, mesa = null, sel = new Set(); // mesa null = ainda não escolhida: vale a mesa ativa do mestre
 const mesaEf = () => (mesa == null ? mesaPadrao() || "" : mesa);
@@ -26,7 +27,8 @@ export function html() {
   </section>
   ${erroLeitura ? `<div class="err" style="margin-top:12px">${esc(erroLeitura)}</div>` : ""}
   ${itens.length ? `<p class="muted" style="margin:14px 0 0">${itens.length} bloco${itens.length > 1 ? "s" : ""} encontrado${itens.length > 1 ? "s" : ""}: ${prontos.length} válido${prontos.length === 1 ? "" : "s"}${itens.length - prontos.length ? `, ${itens.length - prontos.length} com erro` : ""}.</p>
-    ${mesas.length ? `<label class="f" style="margin-top:8px;max-width:360px">Mesa das batalhas e cenas<select data-ch="mesa"><option value="">Nenhuma</option>${mesas.map(m => `<option value="${m.id}"${mesaEf() === m.id ? " selected" : ""}>${esc(m.nome)}</option>`).join("")}</select></label>` : ""}
+    ${mesas.length || user() ? `<label class="f" style="margin-top:8px;max-width:360px">Mesa das batalhas e cenas<select data-ch="mesa"><option value="">Nenhuma</option>${mesas.map(m => `<option value="${m.id}"${mesaEf() === m.id ? " selected" : ""}>${esc(m.nome)}</option>`).join("")}${opcoesNova(mesaEf())}</select></label>
+    ${ehNova(mesaEf()) ? `<p class="muted small" style="margin:4px 0 0">A mesa <b>${esc(mesaEf().slice(1))}</b> ainda não existe: ela será criada ao salvar (com código de convite para os jogadores).</p>` : ""}` : ""}
     ${itens.map(card).join("")}
     ${itens.some(i => i.novos.length) ? `<label class="switch"><input type="checkbox" data-ch="novos" ${salvarNovos ? "checked" : ""}><span class="t"><b>Salvar os adversários novos na biblioteca</b><span>Para reutilizar em outras batalhas e cenas.</span></span></label>` : ""}
     <div class="wiz-foot"><button class="btn" data-act="copiarerros" ${comAviso.length ? "" : "disabled"}>Copiar pedido de correção</button><button class="btn hope" data-act="criar" ${escolhidos.length ? "" : "disabled"}>${icon("sword")} Criar ${escolhidos.length > 1 ? escolhidos.length + " itens" : "selecionado"}</button></div>` : ""}`;
@@ -69,16 +71,25 @@ function card(it) {
 
 function ler() {
   erroLeitura = ""; itens = []; sel = new Set();
-  try { itens = lerResposta(texto); itens.forEach(i => { if (i.ok) sel.add(i.indice); if (i.registro) i.registro.mesa = mesaEf() || null; }); }
+  try {
+    itens = lerResposta(texto);
+    const pedida = mesaNoTexto(texto); // "mesa": "Nome" no JSON da IA (one-shot = mesa própria)
+    if (pedida) mesa = resolverMesa(pedida) || mesa;
+    itens.forEach(i => { if (i.ok) sel.add(i.indice); });
+  }
   catch (e) { erroLeitura = e.message; }
 }
 export function preencher(t) { texto = t; ler(); }
 
-function criar(lista) {
+async function criar(lista) {
+  let id;
+  try { id = await garantirMesa(mesaEf()); }
+  catch (e) { toast("Não consegui criar a mesa: " + (e.message || e)); return; }
   let ultimo = null;
-  lista.forEach(i => { salvarBatalha(i.registro, { novos: salvarNovos ? i.novos : [] }); ultimo = i; });
-  texto = ""; itens = []; sel = new Set();
-  toast(lista.length > 1 ? `${lista.length} itens criados` : (ultimo.tipo === "cena" ? "Cena criada!" : "Batalha criada!"));
+  lista.forEach(i => { i.registro.mesa = id || null; salvarBatalha(i.registro, { novos: salvarNovos ? i.novos : [] }); ultimo = i; });
+  const nova = ehNova(mesaEf());
+  texto = ""; itens = []; sel = new Set(); mesa = null;
+  toast((lista.length > 1 ? `${lista.length} itens criados` : (ultimo.tipo === "cena" ? "Cena criada!" : "Batalha criada!")) + (nova ? " Mesa nova criada." : ""));
   location.hash = lista.length === 1 ? `#/mestre/${ultimo.tipo === "cena" ? "cena" : "batalha"}/${ultimo.registro.id}` : "#/mestre";
 }
 
@@ -107,7 +118,7 @@ export function input(k, el) {
   if (k === "jog") { const it = itens.find(x => x.indice === +el.dataset.i); if (it && it.registro) { it.registro.jogadores = Math.max(1, Math.min(8, parseInt(el.value, 10) || 1)); const o = el.closest("section").querySelector(".orc"); if (o) o.outerHTML = barraOrc(it.registro); } }
 }
 export function change(k, el) {
-  if (k === "mesa") { mesa = el.value; itens.forEach(i => { if (i.registro) i.registro.mesa = mesa || null; }); }
+  if (k === "mesa") { const v = escolherMesa(el.value); if (v != null) mesa = v; app.render(true); }
   if (k === "novos") salvarNovos = el.checked;
   if (k === "sel") { const i = +el.dataset.i; el.checked ? sel.add(i) : sel.delete(i); app.render(true); }
   if (k === "arq") { const f = el.files[0]; if (!f) return; f.text().then(t => { texto = t; ler(); app.render(true); }); }

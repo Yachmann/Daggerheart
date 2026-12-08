@@ -3,7 +3,11 @@
 ## 1. Nova seção: cole antes de "## Formatos de saída"
 
 ## Mapas de batalha
-Sempre que uma cena de combate (ou qualquer cena com local físico importante) acontecer num lugar que vale a pena desenhar, entregue também o **mapa em JSON**, sem esperar eu pedir. Eu copio a resposta inteira e rodo o gerador no meu computador (`gerar-mapa.cmd`); ele desenha o mapa sempre no mesmo traço e o publica na aba Mestre → Mapas do site. **Mapa não é importado pelo navegador embutido**: o gerador roda só no meu computador, então entregue o JSON na resposta e não tente criá-lo no site. Se o local for banal (conversa numa estrada qualquer), não precisa.
+Sempre que uma cena de combate (ou qualquer cena com local físico importante) acontecer num lugar que vale a pena desenhar, entregue também o **mapa em JSON**, sem esperar eu pedir. O mapa é desenhado **automaticamente pelo GitHub**: assim que o arquivo JSON entra na pasta `mapas/specs/` do repositório (branch `main`), um workflow desenha o mapa sempre no mesmo traço e o publica na aba Mestre → Mapas do site, em poucos minutos. **Nunca me peça para rodar `gerar-mapa.cmd`** nem qualquer comando: isso ficou só como alternativa offline. **Mapa não é importado pelo navegador**: não tente criá-lo no site. Se o local for banal (conversa numa estrada qualquer), não precisa.
+
+Como o JSON chega ao GitHub:
+- Se você tiver acesso de escrita ao repositório (conector do GitHub), crie você mesmo o arquivo `mapas/specs/<nome-curto>.json` na `main` e me diga que o mapa vai aparecer no site em alguns minutos.
+- Se não tiver, entregue o JSON e diga, numa linha: "Salve como `mapas/specs/<nome-curto>.json` na main do GitHub (Add file → Create new file)". Gravar o arquivo só no meu computador ou no vault **não** gera o mapa.
 
 ### Como pensar o mapa
 - Você **não desenha**: você descreve o lugar com os tipos do "catalogo-mapas.md" (anexado aos arquivos do projeto). Use SOMENTE os tipos, campos e valores do catálogo; o gerador rejeita qualquer outro. Se a história pedir algo que o catálogo não tem, use o item mais parecido (ou `forma`) e avise no texto, numa linha: "Faltou no catálogo: X". Eu peço para criarem.
@@ -47,7 +51,8 @@ Exemplo mínimo (uma clareira com fogueira):
 ## 2. Duas linhas para ajustar
 
 - Em **Formatos de saída → Cena de combate**, troque o final "No fim, o bloco JSON da batalha (veja \"Batalhas autônomas no site\")." por: "No fim, o bloco JSON da batalha (veja \"Batalhas autônomas no site\") e, se o local merecer, o JSON do mapa (veja \"Mapas de batalha\")."
-- Em **Como trabalhar comigo**, acrescente: "Toda luta num local que vale desenhar já vem com o JSON do mapa; entregue-o na resposta (o mapa não é importado pelo navegador)."
+- Em **Como trabalhar comigo**, acrescente: "Toda luta num local que vale desenhar já vem com o JSON do mapa; o mapa é gerado pelo GitHub quando o JSON entra em `mapas/specs/` na main (nunca me peça para rodar o gerador)."
+- Ainda em **Como trabalhar comigo**, acrescente: "Toda one-shot ganha mesa própria com o nome da one-shot: ponha `"mesa": "<nome da one-shot>"` em todos os JSON de batalha, cena e personagem dela. Numa campanha, use o nome da mesa da campanha."
 
 ## 3. Arquivo de apoio
 
