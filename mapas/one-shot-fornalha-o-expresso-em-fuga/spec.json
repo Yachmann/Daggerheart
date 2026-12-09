@@ -2,7 +2,7 @@
   "formato": "daggerheart-mapa",
   "versao": 1,
   "nome": "One-shot Fornalha · O Expresso em Fuga",
-  "descricao": "A Velha Tereza em movimento na encosta: locomotiva, tênder, vagão de passageiros, vagão de prata e vagão de carga, com a montanha em chamas atrás.",
+  "descricao": "A Velha Tereza em movimento na encosta. Da direita para a esquerda: locomotiva, tênder, vagão de passageiros, vagão de prata (baús, minério prateado, correntes nas portas e bandeira da companhia) e vagão de carga com os bichos do Seu Bené, com a montanha em chamas atrás.",
   "grade": [
     46,
     14
@@ -222,39 +222,6 @@
       "larg": 1.2
     },
     {
-      "tipo": "caixote",
-      "x": 12.5,
-      "y": 6.2
-    },
-    {
-      "tipo": "caixote",
-      "x": 13.4,
-      "y": 6.3,
-      "rot": 20
-    },
-    {
-      "tipo": "bau",
-      "x": 15.5,
-      "y": 7.9
-    },
-    {
-      "tipo": "minerio",
-      "x": 17.2,
-      "y": 6.5,
-      "r": 0.6,
-      "cor": [
-        200,
-        205,
-        215
-      ]
-    },
-    {
-      "tipo": "sacos",
-      "x": 13,
-      "y": 7.9,
-      "r": 0.5
-    },
-    {
       "tipo": "fileira",
       "item": "banco",
       "x0": 21.8,
@@ -382,6 +349,83 @@
       "distancia_min": 6,
       "r_min": 1,
       "r_max": 1.4
+    },
+    {
+      "tipo": "bau",
+      "x": 12.4,
+      "y": 6.2
+    },
+    {
+      "tipo": "bau",
+      "x": 12.4,
+      "y": 7.9
+    },
+    {
+      "tipo": "bau",
+      "x": 14.2,
+      "y": 6.2
+    },
+    {
+      "tipo": "bau",
+      "x": 14.2,
+      "y": 7.9
+    },
+    {
+      "tipo": "minerio",
+      "x": 16.2,
+      "y": 6.3,
+      "r": 0.55,
+      "cor": [
+        215,
+        220,
+        230
+      ]
+    },
+    {
+      "tipo": "minerio",
+      "x": 16.4,
+      "y": 7.8,
+      "r": 0.5,
+      "cor": [
+        215,
+        220,
+        230
+      ]
+    },
+    {
+      "tipo": "minerio",
+      "x": 17.9,
+      "y": 7.0,
+      "r": 0.45,
+      "cor": [
+        215,
+        220,
+        230
+      ]
+    },
+    {
+      "tipo": "grilhoes",
+      "x": 11.7,
+      "y": 7,
+      "rot": 90,
+      "comp": 1.4
+    },
+    {
+      "tipo": "grilhoes",
+      "x": 18.6,
+      "y": 7,
+      "rot": 90,
+      "comp": 1.4
+    },
+    {
+      "tipo": "estandarte",
+      "x": 15.2,
+      "y": 4.7,
+      "cor": [
+        190,
+        195,
+        205
+      ]
     }
   ],
   "px_por_quadrado": 100,
