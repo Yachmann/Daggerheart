@@ -874,3 +874,19 @@ body:has(.mq-wrap) .lm-btn{display:none}
 .mq-topo .mq-chips{margin:0}
 .mqb-tok{margin-top:10px}
 .mqb-tok details.track{margin:0}
+
+/* Quadro do token: ficha rápida do adversário e condições recolhidas */
+.mq-ficha{margin:2px 0 8px; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:color-mix(in srgb,var(--tk) 8%,transparent); display:grid; gap:6px}
+.mq-ficha-n{display:grid; grid-template-columns:auto 1fr; gap:6px}
+.mq-ficha-n span{display:flex; flex-direction:column; font-size:.68rem; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); padding:4px 10px; border-radius:8px; background:var(--surface-2)}
+.mq-ficha-n b{font-size:1.15rem; color:var(--ink); letter-spacing:0; text-transform:none; line-height:1.15}
+.mq-ficha-atq,.mq-ficha-l{font-size:.86rem; line-height:1.3}
+.mq-ficha .lb{display:block; font-size:.66rem; text-transform:uppercase; letter-spacing:.05em; color:var(--muted)}
+.mq-ficha-atq .det{display:block; color:var(--muted); font-size:.82rem}
+.mq-conds{margin-top:8px; border-top:1px solid var(--line); padding-top:6px}
+.mq-conds>summary{cursor:pointer; font-size:.8rem; font-weight:700; list-style:none; display:flex; gap:6px; align-items:baseline; flex-wrap:wrap}
+.mq-conds>summary::before{content:"▸"; color:var(--muted)}
+.mq-conds[open]>summary::before{content:"▾"}
+.mq-conds>summary::-webkit-details-marker{display:none}
+.mq-conds-at{font-weight:600; color:var(--blood)}
+.mq-conds .mq-chips{margin-top:6px}
