@@ -7,6 +7,7 @@ import { reduzirImagem } from "../imagem.js";
 import { GM, soBatalhas, achaBatalha, salvarGM, naMesaAtiva, achaAdv, TIPO_PT } from "../gm.js";
 import { unidadeOn } from "./unidades.js";
 import { pipsU } from "./mestre-ui.js";
+import { T, dmgPT } from "../data.js";
 import { painelGrupo } from "./batalha.js";
 import { S, fichasDaMesa } from "../store.js";
 import { FIGURAS, valido as mkValido } from "../marcadores.js";
@@ -260,8 +261,19 @@ function notasBatalha(b) {
 }
 
 // PV, Estresse e habilidades do adversário ligado, no quadro do token. Usa as mesmas ações da página da batalha.
+// Ficha rápida do adversário: o que se consulta a cada ataque (Dificuldade, limiares, ataque padrão, experiências).
+function fichaRapida(u) {
+  const lim = u.maj == null && u.sev == null ? "—" : `${u.maj ?? "—"} / ${u.sev ?? "—"}`;
+  const atq = [u.atk, u.wpn].filter(Boolean).join(" "), det = [u.rng ? T(u.rng) : "", u.dmg ? dmgPT(u.dmg) : ""].filter(Boolean).join(" · ");
+  return `<div class="mq-ficha">
+    <div class="mq-ficha-n"><span>Dif<b>${esc(u.dif ?? "—")}</b></span><span>Limiares<b>${esc(lim)}</b></span></div>
+    ${atq || det ? `<div class="mq-ficha-atq"><span class="lb">Ataque</span><b>${esc(atq || "—")}</b>${det ? `<span class="det">${esc(det)}</span>` : ""}</div>` : ""}
+    ${u.horde ? `<div class="mq-ficha-l"><span class="lb">Horda</span>${esc(u.horde)}</div>` : ""}
+    ${u.xp ? `<div class="mq-ficha-l"><span class="lb">Experiências</span>${esc(u.xp)}</div>` : ""}
+  </div>`;
+}
 function controlesUnidade(u) {
-  return `<div class="mqb-unid">
+  return `${fichaRapida(u)}<div class="mqb-unid">
     <div class="mqb-pips"><span class="lb">PV <b>${u.hp}/${u.hpMax}</b></span><div class="pips pv">${pipsU(u.hpMax, u.hp, "uhp", u.id)}</div></div>
     ${u.stMax ? `<div class="mqb-pips"><span class="lb">Est <b>${u.st}/${u.stMax}</b></span><div class="pips es">${pipsU(u.stMax, u.st, "ust", u.id)}</div></div>` : ""}
     <div class="mq-chips" style="margin-top:6px"><button class="chip" data-act="uhab" data-id="${esc(u.id)}">Habilidades</button></div>
@@ -304,8 +316,8 @@ function painelToken(m) {
     <div class="mq-tok-h"><span class="mq-tok-av"${t.img ? ` style="background-image:url('${esc(t.img)}')"` : ""}>${t.img ? "" : esc(t.ab || "?")}</span><div class="grow"><b>${esc(t.n || "Token")}</b><div class="muted small">${t.k === "pc" ? "Jogador" : "Adversário"}${u ? " · ligado à " + (t.k === "pc" ? "ficha" : "batalha") : ""}</div></div><button class="mq-x" data-act="mp-tk-fechar" aria-label="Fechar">×</button></div>
     <div class="mq-chips">${ch("mp-tk-foco", t.foco, "★ Holofote", "", ' title="Destaca quem está agindo agora"')}${ch("mp-tk-alc", e.alc === t.i, "◎ Alcances", "", ' title="Anéis de Corpo a Corpo, Muito Perto, Perto e Longe"')}${t.k === "adv" && !u ? ch("mp-tk-fora", t.fora, "✕ Derrotado") : ""}</div>
     ${t.k === "adv" && u ? controlesUnidade(u) : ""}
-    <div class="mq-rot">Condições</div>
-    <div class="mq-chips">${CONDS.map(c => ch("mp-tk-cond", conds.includes(c.n), bola(c.c) + esc(c.n), c.n)).join("")}${conds.filter(c => !CONDS.some(k => k.n === c)).map(c => ch("mp-tk-cond", true, esc(c), c)).join("")}${ch("mp-tk-cond-outra", false, "+ outra")}</div>
+    <details class="mq-conds"${ui.condsAbertas ? " open" : ""}><summary data-act="mp-conds">Condições${conds.length ? ` <span class="mq-conds-at">${conds.map(esc).join(", ")}</span>` : ` <span class="muted">nenhuma</span>`}</summary>
+    <div class="mq-chips">${CONDS.map(c => ch("mp-tk-cond", conds.includes(c.n), bola(c.c) + esc(c.n), c.n)).join("")}${conds.filter(c => !CONDS.some(k => k.n === c)).map(c => ch("mp-tk-cond", true, esc(c), c)).join("")}${ch("mp-tk-cond-outra", false, "+ outra")}</div></details>
     ${(t.condF || []).length ? `<p class="mq-dica">Na ficha do jogador: ${t.condF.map(esc).join(", ")}</p>` : ""}
     <details class="mq-mais"${ui.mais ? " open" : ""}><summary data-act="mp-mais">Mais opções</summary>
       <div class="mq-rot">Tamanho</div><div class="mq-chips">${[1, 2, 3].map(n => ch("mp-tk-tam", (t.s || 1) === n, `${n}×${n}`, n)).join("")}</div>
@@ -778,6 +790,7 @@ export async function on(a, el) {
     case "mp-visual": GM.tokVisual = el.dataset.v; salvarGM(); break;
     case "mp-tk-img-tirar": { const m = achar(ui.sel), t = ler(m.id).tok.find(k => k.i === ui.tokSel); if (t) { delete GM.avatares[refAdv(t)]; salvarGM(); } break; }
     case "mp-mais": ui.mais = !ui.mais; break;
+    case "mp-conds": ui.condsAbertas = !ui.condsAbertas; break;
     case "mp-aba2": ui.aba2 = el.dataset.v; break;
     case "mp-tk-sel": ui.tokSel = el.dataset.v; ui.ferr = "tok"; break;
     case "mp-tk-fechar": ui.tokSel = null; break;
