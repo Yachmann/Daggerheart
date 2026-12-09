@@ -890,3 +890,4 @@ body:has(.mq-wrap) .lm-btn{display:none}
 .mq-conds>summary::-webkit-details-marker{display:none}
 .mq-conds-at{font-weight:600; color:var(--blood)}
 .mq-conds .mq-chips{margin-top:6px}
+.mq-tok-desc{font-size:.8rem; line-height:1.3; color:var(--muted); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; margin-top:2px}

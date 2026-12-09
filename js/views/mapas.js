@@ -86,7 +86,7 @@ const IC = {
 const ic = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 const FERRAMENTAS = [
   ["ver", "Rolar", "Só olhar e rolar o mapa"], ["tok", "Tokens", "Tocar escolhe um token; arrastar move e mostra quanto andou"],
-  ["medir", "Medir", "Arraste de um token ou ponto até outro: quadrados e alcance"], ["area", "Área", "Marca uma área: explosão, nuvem, zona perigosa"],
+  ["medir", "Medir", "Segure e arraste de um token até outro; some ao soltar"], ["area", "Área", "Marca uma área: explosão, nuvem, zona perigosa"],
   ["marc", "Efeito", "Põe fogo, fumaça, sangue... no mapa"], ["rev", "Revelar", "Pinta a névoa para mostrar aos jogadores"],
   ["esc", "Ocultar", "Pinta a névoa para esconder dos jogadores"], ["apagar", "Apagar", "Toque num efeito ou área para tirar"],
 ];
@@ -130,7 +130,7 @@ function opcoes(m, e) {
   let h = "", titulo = "";
   switch (ui.ferr) {
     case "tok": if (e.tok.length) return ""; titulo = "Tokens"; h = `<p class="mq-dica">Nenhum token no mapa. Traga uma batalha na aba <b>Tokens</b>, abaixo do mapa.</p>`; break;
-    case "medir": titulo = "Medir distância"; h = `<p class="mq-dica">Arraste de um token (ou ponto) até outro. A régua aparece no projetor.</p>
+    case "medir": titulo = "Medir distância"; h = `<p class="mq-dica">Segure o mouse e arraste de um token (ou ponto) até outro; ao soltar, a régua some. Atalho: segure <kbd>M</kbd>.</p>
       <div class="mq-faixas">${ALCANCES.map((a, i) => `<span>${bola(a.c)}${a.n} <b>${i < 4 ? "até " + a.q : "13+"}</b></span>`).join("")}</div>${e.med ? `<div class="mq-chips">${ch("mp-med-limpar", false, "Apagar régua")}</div>` : ""}`; break;
     case "area": titulo = "Marcar área"; h = `<div class="mq-chips">${ch("mp-af", ui.areaF === "circ", "Círculo", "circ")}${ch("mp-af", ui.areaF === "ret", "Retângulo", "ret")}</div>
       ${ui.areaF === "circ" ? `<div class="mq-rot">Raio</div><div class="mq-chips">${[[1, "Corpo a Corpo"], [3, "Muito Perto"], [6, "Perto"], [0, "Livre (arraste)"]].map(([q, n]) => ch("mp-aq", ui.areaQ === q, n, q)).join("")}</div>` : `<p class="mq-dica">Arraste de um canto ao outro.</p>`}
@@ -171,6 +171,9 @@ function mapaAba(m, e, f) {
     ${k ? `<div class="mq-chips">${ch("mp-centro", false, "Centralizar câmera")}</div>` : ""}
     <div class="mq-rot">Limpar</div>
     <div class="mq-chips">${ch("mp-med-limpar", false, "Régua", "", e.med ? "" : " disabled")}${ch("mp-area-limpar", false, `Áreas (${e.area.length})`, "", e.area.length ? "" : " disabled")}${ch("mp-limpar", false, `Efeitos (${e.marc.length})`, "", e.marc.length ? "" : " disabled")}${ch("mp-tk-limpar", false, `Tokens (${e.tok.length})`, "", e.tok.length ? "" : " disabled")}</div>
+    ${batalhaDoMapa(m) ? `<div class="mq-rot">Reiniciar batalha</div>
+    <div class="mq-chips">${ch("mp-reset", false, "Tokens no início", "pos", ' title="PV, Estresse, condições, Medo e Contadores zerados; tokens voltam à posição inicial"')}${ch("mp-reset", false, "Sem tokens", "sem", ' title="PV, Estresse, condições, Medo e Contadores zerados; tira todos os tokens do mapa"')}</div>
+    <p class="mq-dica">Zera PV, Estresse, condições, Medo e Contadores da batalha ligada.</p>` : ""}
     <div class="mq-rot">Arquivos</div>
     <div class="mq-chips"><a class="chip" href="${esc(f.imagem)}" download="${esc(m.id)}-${esc(f.id)}.jpg">Baixar imagem</a>${ch("mp-json", false, "Copiar JSON", "", ` data-id="${esc(m.id)}"`)}</div>
     <p class="mq-dica">${esc(cmTxt(m))}. Para imprimir no tamanho real, use os PNG de <code>mapas-hd/${esc(m.id)}/</code>.</p>
@@ -199,6 +202,8 @@ function ligar(b, mapaId) {
   soBatalhas().forEach(x => { if (x !== b && x.mapa === mapaId) delete x.mapa; });
   b.mapa = mapaId; salvarGM();
 }
+// Posição inicial do token (para Reiniciar batalha): guardada antes do primeiro movimento.
+const inicio = t => { if (t.x0 == null) { t.x0 = t.x; t.y0 = t.y; } };
 const tokenDaUnidade = (e, b, u) => e.tok.find(t => t.k === "adv" && t.bat === b.id && t.ref === u.id);
 const STATUS_B = { prep: "Preparação", ativa: "Em andamento", fim: "Encerrada" };
 
@@ -306,6 +311,8 @@ function pedirSalas(m) {
   fetch(m.spec, { cache: "no-store" }).then(r => r.json()).then(j => { ui.salas[m.id] = j; app.render(true); }).catch(() => {});
 }
 
+// Descrição do adversário: a da unidade da batalha ou a do catálogo (em português quando houver).
+const descAdv = (t, u) => { const a = achaAdv(refAdv(t)); const d = (u && u.desc) || (a && ((a.pt && a.pt.desc) || a.desc)) || ""; return String(d).replace(/^\[HOMEBREW\]\s*/i, "").replace(/[*_#>]/g, "").trim(); };
 // Quadro flutuante do token escolhido (canto do mapa).
 function painelToken(m) {
   const e = ler(m.id), t = ui.tokSel && e.tok.find(k => k.i === ui.tokSel);
@@ -313,8 +320,8 @@ function painelToken(m) {
   const u = vinculo(t), conds = t.cond || [];
   const ch = (act, on, txt, v = "", extra = "") => `<button class="chip${on ? " on" : ""}" data-act="${act}"${v !== "" ? ` data-v="${esc(v)}"` : ""}${extra}>${txt}</button>`;
   return `<aside class="mq-tok" style="--tk:${esc(t.cor || "#5fd3ff")}">
-    <div class="mq-tok-h"><span class="mq-tok-av"${t.img ? ` style="background-image:url('${esc(t.img)}')"` : ""}>${t.img ? "" : esc(t.ab || "?")}</span><div class="grow"><b>${esc(t.n || "Token")}</b><div class="muted small">${t.k === "pc" ? "Jogador" : "Adversário"}${u ? " · ligado à " + (t.k === "pc" ? "ficha" : "batalha") : ""}</div></div><button class="mq-x" data-act="mp-tk-fechar" aria-label="Fechar">×</button></div>
-    <div class="mq-chips">${ch("mp-tk-foco", t.foco, "★ Holofote", "", ' title="Destaca quem está agindo agora"')}${ch("mp-tk-alc", e.alc === t.i, "◎ Alcances", "", ' title="Anéis de Corpo a Corpo, Muito Perto, Perto e Longe"')}${t.k === "adv" && !u ? ch("mp-tk-fora", t.fora, "✕ Derrotado") : ""}</div>
+    <div class="mq-tok-h"><span class="mq-tok-av"${t.img ? ` style="background-image:url('${esc(t.img)}')"` : ""}>${t.img ? "" : esc(t.ab || "?")}</span><div class="grow"><b>${esc(t.n || "Token")}</b>${t.k === "pc" ? `<div class="muted small">Jogador${u ? " · ligado à ficha" : ""}</div>` : descAdv(t, u) ? `<div class="mq-tok-desc">${esc(descAdv(t, u))}</div>` : ""}</div><button class="mq-x" data-act="mp-tk-fechar" aria-label="Fechar">×</button></div>
+    ${t.k === "pc" ? `<div class="mq-chips">${ch("mp-tk-foco", t.foco, "★ Holofote", "", ' title="Destaca quem está agindo agora"')}${ch("mp-tk-alc", e.alc === t.i, "◎ Alcances", "", ' title="Anéis de Corpo a Corpo, Muito Perto, Perto e Longe"')}</div>` : !u ? `<div class="mq-chips">${ch("mp-tk-fora", t.fora, "✕ Derrotado")}</div>` : ""}
     ${t.k === "adv" && u ? controlesUnidade(u) : ""}
     <details class="mq-conds"${ui.condsAbertas ? " open" : ""}><summary data-act="mp-conds">Condições${conds.length ? ` <span class="mq-conds-at">${conds.map(esc).join(", ")}</span>` : ` <span class="muted">nenhuma</span>`}</summary>
     <div class="mq-chips">${CONDS.map(c => ch("mp-tk-cond", conds.includes(c.n), bola(c.c) + esc(c.n), c.n)).join("")}${conds.filter(c => !CONDS.some(k => k.n === c)).map(c => ch("mp-tk-cond", true, esc(c), c)).join("")}${ch("mp-tk-cond-outra", false, "+ outra")}</div></details>
@@ -455,7 +462,7 @@ document.addEventListener("keydown", ev => {
     ev.preventDefault();
     const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
     const e = ler(m.id), t = ui.tokSel && e.tok.find(x => x.i === ui.tokSel);
-    if (t) { const [c, r] = m.grade, h = (t.s || 1) / 2; t.x = Math.min(c - h, Math.max(h, t.x + d[0])); t.y = Math.min(r - h, Math.max(h, t.y + d[1])); gravar(m.id, e); app.render(true); }
+    if (t) { inicio(t); const [c, r] = m.grade, h = (t.s || 1) / 2; t.x = Math.min(c - h, Math.max(h, t.x + d[0])); t.y = Math.min(r - h, Math.max(h, t.y + d[1])); gravar(m.id, e); app.render(true); }
     else if (camDisponivel()) { const n = ev.shiftKey ? 5 : 1; moverCam(d[0] * n, d[1] * n); app.render(true); }
     return;
   }
@@ -602,6 +609,7 @@ function montarPalco() {
       if (gesto.tipo === "tok") {
         const t = e.tok.find(k => k.i === gesto.i); if (!t) return;
         if (!gesto.mexeu && Math.hypot(x - gesto.x0, y - gesto.y0) < 0.3) return;
+        if (!gesto.mexeu) inicio(t);
         gesto.mexeu = true; t.x = x; t.y = y;
         e.med = { x0: gesto.x0, y0: gesto.y0, x1: encaixa(x, gesto.s), y1: encaixa(y, gesto.s), s0: 1, s1: 1 };
       } else if (gesto.tipo === "medir") {
@@ -621,6 +629,8 @@ function montarPalco() {
     if (g.tipo === "tok") {
       const t = e.tok.find(k => k.i === g.i);
       if (t && g.mexeu) { t.x = Math.min(cols - 0.5, Math.max(0.5, encaixa(t.x, t.s))); t.y = Math.min(rows - 0.5, Math.max(0.5, encaixa(t.y, t.s))); }
+      e.med = null; gravar(m.id, e); app.render(true);
+    } else if (g.tipo === "medir") {
       e.med = null; gravar(m.id, e); app.render(true);
     } else if (g.tipo === "area") {
       const a = e.area.find(k => k.i === g.i);
@@ -769,6 +779,18 @@ export async function on(a, el) {
       if (!pc) { t.adv = n; t.img = imagemAdv(t, null); }
       e.tok.push(t); gravar(m.id, e); ui.tokSel = t.i; ui.ferr = "tok";
       break;
+    }
+    case "mp-reset": {
+      const m = achar(ui.sel), b = batalhaDoMapa(m); if (!b) return true;
+      const sem = el.dataset.v === "sem";
+      if (!confirm(sem ? "Reiniciar a batalha e tirar todos os tokens do mapa?" : "Reiniciar a batalha e voltar os tokens à posição inicial?")) return true;
+      b.unidades.forEach(u => { u.hp = 0; u.st = 0; u.cond = []; }); b.medo = 0; (b.contagens || []).forEach(c => (c.val = 0)); b.status = "prep"; salvarGM();
+      alterar(e => {
+        e.alc = null; e.med = null; e.area = [];
+        if (sem) e.tok = [];
+        else e.tok.forEach(t => { if (t.x0 != null) { t.x = t.x0; t.y = t.y0; } t.cond = []; t.fora = false; t.foco = false; });
+      });
+      ui.tokSel = null; toast("Batalha reiniciada"); break;
     }
     case "mp-tk-limpar": if (!confirm("Tirar todos os tokens deste mapa?")) return true; alterar(e => { e.tok = []; e.alc = null; e.med = null; }); ui.tokSel = null; break;
     case "mp-tk-cond": case "mp-tk-cond-outra": {

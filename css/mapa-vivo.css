@@ -21,7 +21,7 @@
 .cm-alc{font-size:.5px}
 .cm-med{font-size:.7px}
 .mtks{position:absolute; inset:0; pointer-events:none}
-.mtk{position:absolute; aspect-ratio:1; transform:translate(-50%,-50%); container-type:inline-size; line-height:1; transition:left .18s ease-out, top .18s ease-out}
+.mtk{position:absolute; aspect-ratio:1; transform:translate(-50%,-50%); container-type:inline-size; line-height:1;}
 .mtk.arrastando{transition:none; z-index:3}
 .mtk-disco{position:absolute; inset:0; border-radius:50%; background:#1d1a24; border:max(2px,9cqw) solid var(--tk); box-shadow:0 0 0 max(1px,3cqw) #000a, 0 3cqw 10cqw #000c; overflow:hidden; display:flex; align-items:center; justify-content:center; box-sizing:border-box}
 .mtk-pc .mtk-disco{background:color-mix(in srgb,var(--tk) 55%,#111)}
@@ -41,7 +41,7 @@
 .mtk.oc{opacity:.5} .mtk.oc .mtk-disco{border-style:dashed}
 .mtk.coberto{opacity:.55}
 .mtk.sel .mtk-disco{outline:max(2px,6cqw) solid #5fd3ff; outline-offset:max(2px,5cqw)}
-@media (prefers-reduced-motion:reduce){.mtk{transition:none} .mtk.foco .mtk-disco{animation:none}}
+@media (prefers-reduced-motion:reduce){.mtk.foco .mtk-disco{animation:none}}
 .mapa-img[data-ferr="ver"]{cursor:grab}
 @media (pointer:coarse){ .mapa-img[data-ferr="ver"]{cursor:auto} }
 .mapa-img.rolando{cursor:grabbing !important; user-select:none}
